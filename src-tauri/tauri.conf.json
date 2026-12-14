@@ -33,8 +33,7 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis",
-      "msi"
+      "nsis"
     ],
     "icon": [
       "icons/32x32.png",
@@ -47,7 +46,8 @@
     "longDescription": "ashPad is a lightweight native editor for notes, scripts, configuration files, and quick code changes.",
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "./windows/open-with.nsh"
       }
     }
   }

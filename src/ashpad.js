@@ -418,9 +418,73 @@
     renderTabs(); saveSession();
   }
 
-  function closeTab(t = active) {
-    if (!t) return;
-    if (t.dirty && !confirm(`"${t.name}" has unsaved changes.\n\nClose without saving?`)) return;
+  // ---------- In-app dialog (themed, replaces window.confirm) ----------
+  // buttons: [{ id, label, primary?, gapBefore? }]. Resolves with the clicked id, or 'cancel' on Esc.
+  let dlgOpen = false;
+  function ask({ title, message = '', buttons }) {
+    return new Promise(resolve => {
+      const back = $('dlgBack'), box = $('dlgBtns');
+      const prevFocus = document.activeElement;
+      $('dlgTitle').textContent = title;
+      $('dlgMsg').textContent = message;
+      box.replaceChildren();
+      let primary = null;
+      for (const b of buttons) {
+        if (b.gapBefore) { const g = document.createElement('span'); g.className = 'grow'; box.append(g); }
+        const el = document.createElement('button');
+        el.type = 'button'; el.textContent = b.label; el.dataset.id = b.id;
+        if (b.primary) { el.className = 'primary'; primary = el; }
+        box.append(el);
+      }
+      const list = () => [...box.querySelectorAll('button')];
+      const move = dir => {
+        const l = list(), i = l.indexOf(document.activeElement);
+        l[(i + dir + l.length) % l.length].focus();
+      };
+      const done = id => {
+        back.hidden = true; dlgOpen = false;
+        back.removeEventListener('click', onClick);
+        document.removeEventListener('keydown', onKey, true);
+        try { (prevFocus && prevFocus.isConnected ? prevFocus : ed)?.focus(); } catch {}
+        resolve(id);
+      };
+      const onClick = e => {
+        const b = e.target.closest('button[data-id]');
+        if (b) done(b.dataset.id);
+      };
+      const onKey = e => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); done('cancel'); return; }
+        if (e.key === 'Tab') { e.preventDefault(); move(e.shiftKey ? -1 : 1); return; }
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); move(e.key === 'ArrowLeft' ? -1 : 1); return; }
+        if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.closest?.('#dlgBtns')) {
+          e.preventDefault(); done(document.activeElement.dataset.id); return;
+        }
+        e.preventDefault(); // keep keys out of the editor while the dialog is open
+      };
+      back.addEventListener('click', onClick);
+      document.addEventListener('keydown', onKey, true);
+      dlgOpen = true; back.hidden = false;
+      (primary || box.querySelector('button'))?.focus();
+    });
+  }
+
+  async function closeTab(t = active) {
+    if (!t || dlgOpen) return;
+    if (t.dirty) {
+      const choice = await ask({
+        title: `Save changes to "${t.name}"?`,
+        message: "Your changes will be lost if you don't save them.",
+        buttons: [
+          { id: 'discard', label: "Don't Save" },
+          { id: 'cancel', label: 'Cancel', gapBefore: true },
+          { id: 'save', label: 'Save', primary: true }
+        ]
+      });
+      if (choice === 'cancel') return;
+      if (choice === 'save' && !(await save(t))) return; // save cancelled or failed: keep the tab
+      if (!tabs.includes(t)) return;
+    }
     rememberClosed(t);
     dropTab(t);
   }
@@ -976,6 +1040,7 @@
     // Keyboard shortcuts (capture phase so they win over the browser where allowed).
     let chordK = 0;
     window.addEventListener('keydown', e => {
+      if (dlgOpen) return;
       const ctrl = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase(), c = e.code;
       let cmd = null, act = null;
       if (e.key === 'Escape' && anyOpen()) { closeAll(); ed?.focus(); e.preventDefault(); return; }

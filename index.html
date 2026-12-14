@@ -132,6 +132,13 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="tip" class="tip" role="tooltip" hidden></div>
+  <div id="dlgBack" class="dlg-back" hidden>
+    <div id="dlg" class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgMsg">
+      <div id="dlgTitle" class="dlg-title"></div>
+      <div id="dlgMsg" class="dlg-msg"></div>
+      <div id="dlgBtns" class="dlg-btns"></div>
+    </div>
+  </div>
   <input id="fileInput" type="file" multiple hidden>
 
   <script src="./vendor/monaco/vs/loader.js"></script>
