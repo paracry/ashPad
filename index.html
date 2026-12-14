@@ -41,6 +41,8 @@
         <button type="button" role="menuitem" data-cmd="settings">Settings<kbd>Ctrl+,</kbd></button>
         <button type="button" role="menuitem" data-cmd="close">Close Tab<kbd>Ctrl+W</kbd></button>
         <button type="button" role="menuitem" data-cmd="reopen">Reopen Closed Tab<kbd>Ctrl+Shift+T</kbd></button>
+        <hr>
+        <button type="button" role="menuitem" data-cmd="about">About ashPad</button>
       </div>
       <div id="settings" class="pop settings" role="dialog" aria-label="Settings" hidden>
         <div class="set-head">Settings</div>
@@ -106,7 +108,14 @@
         </button>
       </div>
       <div id="tree" class="tree" role="tree">
-        <button id="exEmpty" class="link-btn" type="button">Open Folder…</button>
+        <div id="exEmpty" class="ex-empty">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M8 18c0-2.2 1.8-4 4-4h13l5 5h22c2.2 0 4 1.8 4 4v25c0 2.2-1.8 4-4 4H12c-2.2 0-4-1.8-4-4Z"/>
+            <path d="M8 26h48"/>
+          </svg>
+          <p>No folder open</p>
+          <small>Use the folder button above to open one and see its files here.</small>
+        </div>
       </div>
       <div id="exSash" class="sash" role="separator" aria-orientation="vertical" aria-label="Resize Explorer" tabindex="0" title="Drag to resize · double-click to reset"></div>
     </aside>
@@ -139,6 +148,18 @@
       <div id="dlgTitle" class="dlg-title"></div>
       <div id="dlgMsg" class="dlg-msg"></div>
       <div id="dlgBtns" class="dlg-btns"></div>
+    </div>
+  </div>
+  <div id="aboutBack" class="dlg-back" hidden>
+    <div class="dlg about" role="dialog" aria-modal="true" aria-labelledby="aboutName">
+      <img class="about-icon" src="./assets/ashpad-icon.svg" alt="" draggable="false">
+      <div id="aboutName" class="about-name">ashPad</div>
+      <div id="aboutVer" class="about-ver"></div>
+      <p class="about-text">A lightweight, Notepad-simple editor with the power of Monaco.<br>Open, edit, save. Fast, and nothing more.</p>
+      <div class="about-by">by Ashu</div>
+      <div class="about-name-small">Ashish Rai</div>
+      <div class="about-credits">Built with Monaco Editor and Tauri</div>
+      <div class="dlg-btns about-btns"><button id="aboutClose" type="button" class="primary">Close</button></div>
     </div>
   </div>
   <input id="fileInput" type="file" multiple hidden>

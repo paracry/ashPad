@@ -150,7 +150,15 @@ img, svg, a { -webkit-user-drag: none; }
   font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted);
 }
 .tree { flex: 1; overflow: auto; padding-bottom: 8px; }
-.tree > .link-btn { margin: 8px 12px; }
+/* Empty Explorer: picture + hint, nothing clickable (use the folder button above). */
+.ex-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; min-height: 180px; padding: 16px; gap: 6px;
+  color: var(--muted); text-align: center; pointer-events: none;
+}
+.ex-empty svg { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; opacity: .45; }
+.ex-empty p { margin: 6px 0 0; color: var(--fg); font-weight: 600; opacity: .8; }
+.ex-empty small { max-width: 200px; font-size: 12px; line-height: 1.45; }
 .node {
   display: flex; align-items: center; gap: 4px;
   width: 100%; height: 24px; padding: 0 8px 0 calc(8px + var(--d, 0) * 12px);
@@ -248,6 +256,17 @@ img, svg, a { -webkit-user-drag: none; }
   background: var(--editor); color: var(--fg); font: inherit;
 }
 .node.edit input.bad { border-color: #e5484d; }
+
+/* About window */
+.dlg.about { width: 360px; padding: 26px 24px 16px; text-align: center; }
+.about-icon { width: 72px; height: 72px; display: block; margin: 0 auto 10px; }
+.about-name { font-size: 20px; font-weight: 700; letter-spacing: .01em; }
+.about-ver { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.about-text { margin: 14px 0 16px; color: var(--fg); opacity: .85; line-height: 1.5; }
+.about-by { color: var(--accent); font-weight: 600; font-size: 14px; }
+.about-name-small { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.about-credits { margin-top: 14px; color: var(--muted); font-size: 11px; }
+.about-btns { justify-content: center; }
 
 .toast {
   position: fixed; right: 12px; bottom: 34px; z-index: 60;

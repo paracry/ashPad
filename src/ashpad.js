@@ -608,11 +608,13 @@
   }
 
   function updateTitle() {
-    const title = active ? (active.dirty ? '● ' : '') + active.name + ' — ashPad' : 'ashPad';
-    document.title = title;
-    $('winTitle').textContent = title;
+    // Top bar shows just the file name. The Windows taskbar / Alt+Tab title keeps "— ashPad".
+    const name = active ? (active.dirty ? '● ' : '') + active.name : 'ashPad';
+    const winTitle = active ? name + ' — ashPad' : 'ashPad';
+    document.title = winTitle;
+    $('winTitle').textContent = name;
     layoutTitle();
-    if (isTauri) { try { T.window?.getCurrentWindow?.().setTitle(title); } catch {} }
+    if (isTauri) { try { T.window?.getCurrentWindow?.().setTitle(winTitle); } catch {} }
   }
 
   // ---------- Status bar ----------
@@ -802,7 +804,7 @@
     const tree = $('tree');
     $('exTitle').textContent = root ? root.name : 'No folder';
     $('exTitle').title = root?.path || root?.name || '';
-    if (!root) { editing = null; tree.replaceChildren($('exEmpty') || makeEmptyBtn()); return; }
+    if (!root) { editing = null; tree.replaceChildren(emptyPanel); return; }
     nodeIndex.clear(); nodeSeq = 0;
     if (editing) editing.inp = null;
     const frag = document.createDocumentFragment();
@@ -853,11 +855,8 @@
       }
     }
   }
-  function makeEmptyBtn() {
-    const b = document.createElement('button');
-    b.id = 'exEmpty'; b.type = 'button'; b.className = 'link-btn'; b.textContent = 'Open Folder…';
-    return b;
-  }
+  // Kept from index.html so it can be shown again whenever no folder is open.
+  const emptyPanel = $('exEmpty');
 
   async function markTreeCurrent() {
     const tree = $('tree');
@@ -873,7 +872,6 @@
   }
 
   async function onTreeClick(e) {
-    if (e.target.closest('#exEmpty')) { openFolder(); return; }
     const el = e.target.closest('[data-node]');
     const n = el && nodeIndex.get(el.dataset.node);
     if (!n) return;
@@ -1224,10 +1222,7 @@
   }
 
   function emptyMenu(x, y, kb) {
-    if (!root) {
-      showCtx(x, y, [{ label: 'Open Folder…', kbd: 'Ctrl+K Ctrl+O', action: openFolder }], kb);
-      return;
-    }
+    if (!root) return; // no menu here: use the folder button above
     showCtx(x, y, [
       canCreateIn(root) && { label: 'New File…', action: () => startNew('file', root) },
       canCreateIn(root) && { label: 'New Folder…', action: () => startNew('folder', root) },
@@ -1527,6 +1522,34 @@
     }, true);
   }
 
+  // ---------- About ----------
+  const APP_VERSION = '1.1.0'; // shown in the browser test; the desktop app reads its real version
+  async function showAbout() {
+    if (dlgOpen) return;
+    let v = APP_VERSION;
+    if (isTauri) { try { v = await T.app.getVersion(); } catch {} }
+    $('aboutVer').textContent = 'Version ' + v;
+    const back = $('aboutBack');
+    const prevFocus = document.activeElement;
+    const done = () => {
+      back.hidden = true; dlgOpen = false;
+      back.removeEventListener('click', onClick);
+      document.removeEventListener('keydown', onKey, true);
+      try { (prevFocus?.isConnected ? prevFocus : ed)?.focus(); } catch {}
+    };
+    const onClick = e => { if (e.target === back || e.target.id === 'aboutClose') done(); };
+    const onKey = e => {
+      e.stopPropagation();
+      e.preventDefault();
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') done();
+      else if (e.key === 'Tab') $('aboutClose').focus();
+    };
+    back.addEventListener('click', onClick);
+    document.addEventListener('keydown', onKey, true);
+    dlgOpen = true; back.hidden = false;
+    $('aboutClose').focus();
+  }
+
   // ---------- Commands ----------
   const runAction = id => { ed.focus(); ed.getAction(id)?.run(); };
   const pops = {};
@@ -1547,6 +1570,7 @@
     },
     explorer: () => setExplorer($('explorer').hidden),
     settings: () => pops.settings?.(true),
+    about: showAbout,
     wrap: () => setPref('wrap', !prefs.wrap),
     theme: toggleLightDark,
     zoomin: () => zoom(1),
