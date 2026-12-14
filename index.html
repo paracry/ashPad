@@ -14,7 +14,7 @@
   </script>
   <link rel="stylesheet" href="./src/ashpad.css">
 </head>
-<body>
+<body spellcheck="false">
   <header id="titlebar" class="bar titlebar" data-tauri-drag-region>
     <div class="pop-wrap">
       <button id="menuBtn" class="icon-btn" type="button" title="Menu: files, find, view, settings" aria-label="Menu" aria-haspopup="menu" aria-expanded="false">
@@ -47,7 +47,8 @@
 
         <label class="row"><span>Theme</span><select id="setTheme"></select></label>
         <label class="row" id="blackRow"><span>Pitch black background</span><input type="checkbox" data-pref="black"></label>
-        <label class="row"><span>Font size</span><input id="setFont" type="number" min="8" max="40" step="1"></label>
+        <label class="row"><span>Font size</span><input id="setFont" type="number" min="8" max="40" step="1" autocomplete="off"></label>
+        <label class="row"><span>Font</span><select id="setFontFamily" title="Fonts installed on this PC"></select></label>
         <label class="row"><span>Tab size</span>
           <select id="setTab"><option value="2">2</option><option value="4">4</option><option value="8">8</option></select>
         </label>
@@ -132,6 +133,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="tip" class="tip" role="tooltip" hidden></div>
+  <div id="ctx" class="ctx menu" role="menu" aria-label="Context menu" hidden></div>
   <div id="dlgBack" class="dlg-back" hidden>
     <div id="dlg" class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgTitle" aria-describedby="dlgMsg">
       <div id="dlgTitle" class="dlg-title"></div>

@@ -9,13 +9,19 @@
 }
 
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
+html, body { height: 100%; margin: 0; overscroll-behavior: none; }
 body {
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--editor); color: var(--fg);
   font: 13px/1.4 var(--ui);
 }
 button, input, select { font: inherit; color: inherit; }
+
+/* Feel like an app, not a web page: no text selection, drag ghosts or tap flashes in the UI.
+   The editor and text fields keep normal selection. */
+body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#editor, input, textarea { -webkit-user-select: text; user-select: text; }
+img, svg, a { -webkit-user-drag: none; }
 :focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 [hidden] { display: none !important; }
 .spacer { flex: 1; }
@@ -219,6 +225,29 @@ button, input, select { font: inherit; color: inherit; }
 .dlg-btns .grow { flex: 1; }
 @keyframes dlg-fade { from { opacity: 0; } }
 @keyframes dlg-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+
+/* Right-click menu (shared by tabs and Explorer) */
+.ctx {
+  position: fixed; z-index: 75; min-width: 220px; max-width: 340px;
+  padding: 4px; outline: 0;
+  background: var(--menu); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  animation: ctx-in .08s ease-out;
+}
+@keyframes ctx-in { from { opacity: 0; transform: translateY(-2px); } }
+.menu button[disabled] { opacity: .4; pointer-events: none; }
+.tab.ctx-target, .node.ctx-target { outline: 1px solid var(--accent); outline-offset: -1px; }
+.node.flash { animation: node-flash .9s ease-out; }
+@keyframes node-flash { from { background: color-mix(in srgb, var(--accent) 35%, transparent); } }
+
+/* Inline new / rename box in the Explorer */
+.node.edit { padding-right: 6px; }
+.node.edit input {
+  flex: 1; min-width: 0; height: 20px; padding: 0 5px;
+  border: 1px solid var(--accent); border-radius: 3px; outline: 0;
+  background: var(--editor); color: var(--fg); font: inherit;
+}
+.node.edit input.bad { border-color: #e5484d; }
 
 .toast {
   position: fixed; right: 12px; bottom: 34px; z-index: 60;

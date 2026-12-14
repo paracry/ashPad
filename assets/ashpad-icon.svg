@@ -15,8 +15,8 @@
   <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#ffffff" stop-opacity=".35"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
   <clipPath id="pageClip"><path d="M120 214a102 102 0 0 1 102-102h580a102 102 0 0 1 102 102v548L714 932H222a102 102 0 0 1-102-102Z"/></clipPath>
-</defs><filter id="ds" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#5a1d0e" flood-opacity=".28"/></filter>
-<g filter="url(#ds)" transform="translate(36 0) scale(.93)">
+</defs>
+<g transform="translate(512 512) scale(1.085) translate(-512 -513)">
   <!-- sheet behind -->
   <path d="M120 300H904V872a102 102 0 0 1-102 102H222a102 102 0 0 1-102-102Z" fill="url(#back)"/>
   <!-- main page -->

@@ -23,6 +23,7 @@
     mini: true, sticky: true, lineNumbers: true, wrap: false, folding: true,
     bracketColors: true, indentGuides: true, whitespace: false,
     black: false,
+    fontFamily: '',
     explorer: false, explorerWidth: 240
   };
   const prefs = Object.assign({}, DEFAULTS, readJSON(PREFS_KEY, {}));
@@ -302,6 +303,7 @@
   // ---------- Preferences → editor ----------
   function editorOptions() {
     return {
+      fontFamily: fontStack(),
       fontSize: prefs.font,
       lineHeight: Math.round(prefs.font * 1.5),
       wordWrap: prefs.wrap ? 'on' : 'off',
@@ -335,12 +337,63 @@
     updateStatus();
   }
 
+  // Monaco caches character widths; re-measure after a font change.
+  function remeasure() {
+    try { monaco.editor.remeasureFonts(); } catch {}
+    document.fonts?.ready?.then(() => { try { monaco.editor.remeasureFonts(); } catch {} });
+  }
   function setPref(key, value) {
     prefs[key] = value;
+    if (key === 'fontFamily') setTimeout(remeasure, 0);
     if (key === 'theme') { if (themeOf(value).dark) prefs.lastDark = value; else prefs.lastLight = value; }
     savePrefs(); applyPrefs();
   }
   function zoom(dir) { setPref('font', Math.max(8, Math.min(40, prefs.font + dir))); }
+
+  // ---------- Editor font (any font installed on this PC) ----------
+  const DEFAULT_STACK = '"Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace';
+  const quoteFont = f => '"' + String(f).replace(/["\\]/g, '') + '"';
+  const fontStack = () => (prefs.fontFamily ? quoteFont(prefs.fontFamily) + ', ' + DEFAULT_STACK : DEFAULT_STACK);
+
+  // Browser test only: common coding fonts, kept if this PC has them.
+  const COMMON_FONTS = ['Cascadia Code', 'Cascadia Mono', 'Consolas', 'Courier New', 'Lucida Console', 'JetBrains Mono',
+    'Fira Code', 'Fira Mono', 'Source Code Pro', 'Hack', 'Iosevka', 'Ubuntu Mono', 'Roboto Mono', 'IBM Plex Mono',
+    'Inconsolata', 'DejaVu Sans Mono', 'Menlo', 'Monaco', 'SF Mono', 'Victor Mono', 'Space Mono', 'Anonymous Pro', 'Segoe UI', 'Arial'];
+  function browserFonts() {
+    const c = document.createElement('canvas').getContext('2d'), s = 'mmmmmmmmmmlli10OO@#';
+    const w = f => { c.font = '32px ' + f; return c.measureText(s).width; };
+    const base = ['monospace', 'serif', 'sans-serif'].map(b => [b, w(b)]);
+    return COMMON_FONTS.filter(f => base.some(([b, bw]) => w(quoteFont(f) + ', ' + b) !== bw))
+      .map(name => ({ name, mono: !/^(Segoe UI|Arial)$/.test(name) }));
+  }
+
+  let fontsLoaded = false;
+  async function loadFonts() {
+    if (fontsLoaded) return;
+    fontsLoaded = true;
+    let list = [];
+    try { list = isTauri ? await invoke('list_fonts') : browserFonts(); }
+    catch (e) { console.warn('[ashPad] font list failed', e); fontsLoaded = false; }
+    fillFontSelect(list);
+  }
+
+  function fillFontSelect(list) {
+    const sel = $('setFontFamily');
+    const opt = (v, label) => { const o = document.createElement('option'); o.value = v; o.textContent = label; o.style.fontFamily = v ? quoteFont(v) : ''; return o; };
+    const kids = [opt('', 'Default (Cascadia Code / Consolas)')];
+    const mono = list.filter(f => f.mono), other = list.filter(f => !f.mono);
+    for (const [label, group] of [['Monospace', mono], ['Other fonts', other]]) {
+      if (!group.length) continue;
+      const g = document.createElement('optgroup'); g.label = label;
+      for (const f of group) g.append(opt(f.name, f.name));
+      kids.push(g);
+    }
+    // Keep the saved font listed even before the full list loads.
+    if (prefs.fontFamily && !list.some(f => f.name === prefs.fontFamily)) kids.splice(1, 0, opt(prefs.fontFamily, prefs.fontFamily));
+    sel.replaceChildren(...kids);
+    syncFontSelect();
+  }
+  function syncFontSelect() { const s = $('setFontFamily'); if (s) s.value = prefs.fontFamily || ''; }
 
   // ---------- Settings panel ----------
   function fillSettings() {
@@ -357,18 +410,24 @@
       setPref('font', Number.isFinite(v) ? Math.max(8, Math.min(40, v)) : DEFAULTS.font);
     });
     $('setTab').addEventListener('change', e => setPref('tabSize', parseInt(e.target.value, 10) || 4));
+    const ff = $('setFontFamily');
+    fillFontSelect([]);
+    ff.addEventListener('focus', loadFonts);
+    ff.addEventListener('pointerdown', loadFonts);
+    ff.addEventListener('change', () => setPref('fontFamily', ff.value));
     document.querySelectorAll('#settings [data-pref]').forEach(cb =>
       cb.addEventListener('change', () => setPref(cb.dataset.pref, cb.checked)));
     $('resetPrefs').addEventListener('click', () => {
       const keep = { explorer: prefs.explorer, explorerWidth: prefs.explorerWidth };
       Object.assign(prefs, DEFAULTS, keep);
-      savePrefs(); applyPrefs(); toast('Settings reset');
+      savePrefs(); applyPrefs(); remeasure(); toast('Settings reset');
     });
   }
   function syncSettingsUI() {
     $('setTheme').value = THEMES[prefs.theme] ? prefs.theme : 'monokai';
     $('setFont').value = prefs.font;
     $('setTab').value = String(prefs.tabSize);
+    syncFontSelect();
     document.querySelectorAll('#settings [data-pref]').forEach(cb => { cb.checked = !!prefs[cb.dataset.pref]; });
     const dark = themeOf(prefs.theme).dark;
     const bc = document.querySelector('#settings [data-pref="black"]');
@@ -693,11 +752,11 @@
     const out = [];
     if (node.path && isTauri) {
       for (const e of await invoke('list_dir', { path: node.path })) {
-        out.push({ name: e.name, kind: e.kind === 'directory' ? 'dir' : 'file', path: e.path, children: null, open: false });
+        out.push({ name: e.name, kind: e.kind === 'directory' ? 'dir' : 'file', path: e.path, children: null, open: false, parent: node });
       }
     } else if (node.handle) {
       for await (const h of node.handle.values()) {
-        out.push({ name: h.name, kind: h.kind === 'directory' ? 'dir' : 'file', handle: h, children: null, open: false });
+        out.push({ name: h.name, kind: h.kind === 'directory' ? 'dir' : 'file', handle: h, children: null, open: false, parent: node });
       }
     }
     node.children = sortNodes(out);
@@ -718,6 +777,7 @@
         toast('Open Folder needs Edge or Chrome'); return;
       }
       root.open = true;
+      editing = null;
       setPref('explorer', true);
       renderTree();
     } catch (e) { if (e?.name !== 'AbortError') fail('Could not open folder', e); }
@@ -742,35 +802,56 @@
     const tree = $('tree');
     $('exTitle').textContent = root ? root.name : 'No folder';
     $('exTitle').title = root?.path || root?.name || '';
-    if (!root) { tree.replaceChildren($('exEmpty') || makeEmptyBtn()); return; }
+    if (!root) { editing = null; tree.replaceChildren($('exEmpty') || makeEmptyBtn()); return; }
     nodeIndex.clear(); nodeSeq = 0;
+    if (editing) editing.inp = null;
     const frag = document.createDocumentFragment();
-    const walk = (list, depth) => {
+    let rows = 0;
+    const walk = (list, depth, parent) => {
+      // Inline "new file / new folder" box sits at the top of its folder.
+      if (editing && editing.mode !== 'rename' && editing.parent === parent) {
+        frag.append(editRow(depth, editing.mode === 'folder' ? 'dir' : 'file', editing.value ?? '', false)); rows++;
+      }
       for (const n of list) {
         if (n.kind === 'dir' && SKIP_DIRS.has(n.name)) continue;
-        const id = String(++nodeSeq); nodeIndex.set(id, n);
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'node ' + n.kind; b.dataset.node = id;
-        b.style.setProperty('--d', depth);
-        b.setAttribute('role', 'treeitem');
-        if (n.kind === 'dir') b.setAttribute('aria-expanded', String(n.open));
-        b.title = n.path || n.name;
-        const tw = document.createElement('span'); tw.className = 'tw';
-        if (n.kind === 'dir') tw.innerHTML = CHEVRON;
-        const ic = document.createElement('span'); ic.className = 'ico';
-        ic.innerHTML = n.kind === 'dir' ? (n.open ? FOLDER_OPEN : FOLDER) : fileIcon(n.name);
-        const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = n.name;
-        b.append(tw, ic, nm); frag.append(b);
-        if (n.kind === 'dir' && n.open && n.children) walk(n.children, depth + 1);
+        rows++;
+        if (editing && editing.mode === 'rename' && editing.node === n) {
+          frag.append(editRow(depth, n.kind, editing.value ?? n.name, n.open));
+        } else {
+          const id = String(++nodeSeq); nodeIndex.set(id, n);
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'node ' + n.kind; b.dataset.node = id;
+          b.style.setProperty('--d', depth);
+          b.setAttribute('role', 'treeitem');
+          if (n.kind === 'dir') b.setAttribute('aria-expanded', String(n.open));
+          b.title = n.path || n.name;
+          const tw = document.createElement('span'); tw.className = 'tw';
+          if (n.kind === 'dir') tw.innerHTML = CHEVRON;
+          const ic = document.createElement('span'); ic.className = 'ico';
+          ic.innerHTML = n.kind === 'dir' ? (n.open ? FOLDER_OPEN : FOLDER) : fileIcon(n.name);
+          const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = n.name;
+          b.append(tw, ic, nm); frag.append(b);
+        }
+        if (n.kind === 'dir' && n.open && n.children) walk(n.children, depth + 1, n);
       }
     };
-    walk(root.children || [], 0);
-    if (!frag.childNodes.length) {
+    walk(root.children || [], 0, root);
+    if (!rows) {
       const empty = document.createElement('div'); empty.className = 'node note'; empty.textContent = 'Empty folder';
       frag.append(empty);
     }
     tree.replaceChildren(frag);
     markTreeCurrent();
+    if (editing?.inp) {
+      const inp = editing.inp;
+      inp.focus();
+      if (!editing.selected) {
+        editing.selected = true;
+        const v = inp.value;
+        const dot = editing.mode === 'rename' && editing.node.kind === 'file' ? v.lastIndexOf('.') : -1;
+        inp.setSelectionRange(0, dot > 0 ? dot : v.length);
+      }
+    }
   }
   function makeEmptyBtn() {
     const b = document.createElement('button');
@@ -796,21 +877,30 @@
     const el = e.target.closest('[data-node]');
     const n = el && nodeIndex.get(el.dataset.node);
     if (!n) return;
-    if (n.kind === 'dir') {
-      n.open = !n.open;
-      if (n.open && !n.children) {
-        try { await loadChildren(n); } catch (err) { n.open = false; fail('Could not read folder', err); }
-      }
-      renderTree();
-      $('tree').querySelector(`[data-node]`) && [...$('tree').querySelectorAll('[data-node]')]
-        .find(b => nodeIndex.get(b.dataset.node) === n)?.focus();
-      return;
+    if (n.kind === 'dir') { await toggleDir(n); return; }
+    openNode(n);
+  }
+
+  async function toggleDir(n, focus = true) {
+    n.open = !n.open;
+    if (n.open && !n.children) {
+      try { await loadChildren(n); } catch (err) { n.open = false; fail('Could not read folder', err); }
     }
+    renderTree();
+    if (focus) nodeEl(n)?.focus();
+  }
+
+  async function openNode(n) {
     try {
       if (n.path) await openPath(n.path);
       else if (n.handle) await openHandle(n.handle);
     } catch (err) { fail('Could not open ' + n.name, err); }
   }
+
+  const nodeEl = n => {
+    for (const [id, m] of nodeIndex) if (m === n) return $('tree').querySelector(`[data-node="${id}"]`);
+    return null;
+  };
 
   function collapseAll() {
     const walk = list => { for (const n of list || []) if (n.kind === 'dir') { n.open = false; walk(n.children); } };
@@ -909,6 +999,534 @@
     if (toActivate || tabs.length) switchTo(toActivate || tabs[tabs.length - 1]);
   }
 
+  // =====================================================================
+  // Right-click menus, Explorer file actions, and "no browser" behaviour
+  // =====================================================================
+
+  const errText = e => (typeof e === 'string' ? e : (e?.message || String(e)));
+
+  // ---------- Paths (Windows-style, case-insensitive) ----------
+  const sepOf = p => (String(p).includes('/') && !String(p).includes('\\') ? '/' : '\\');
+  const trimSep = p => String(p).replace(/[\\/]+$/, '');
+  const joinPath = (dir, name) => trimSep(dir) + sepOf(dir) + name;
+  const parentPath = p => trimSep(p).replace(/[\\/][^\\/]*$/, '');
+  const samePath = (a, b) => !!a && !!b && trimSep(a).toLowerCase() === trimSep(b).toLowerCase();
+  const isUnder = (p, dir) => !!p && !!dir && String(p).toLowerCase().startsWith((trimSep(dir) + sepOf(dir)).toLowerCase());
+  const relPath = p => (root?.path && isUnder(p, root.path) ? String(p).slice(trimSep(root.path).length + 1) : p);
+
+  function badName(name) {
+    if (!name) return 'Enter a name.';
+    if (/[\\/:*?"<>|]/.test(name)) return 'A name can\'t contain \\ / : * ? " < > |';
+    if (name === '.' || name === '..') return 'That name isn\'t allowed.';
+    if (/[. ]$/.test(name)) return 'A name can\'t end with a dot or a space.';
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(name)) return 'That name is reserved by Windows.';
+    return '';
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+      document.body.append(ta); ta.select();
+      try { document.execCommand('copy'); } catch {}
+      ta.remove();
+    }
+    toast('Copied');
+  }
+
+  function showInOS(p) {
+    if (!isTauri || !p) return;
+    invoke('reveal_in_explorer', { path: p }).catch(e => fail('Could not open Windows Explorer', e));
+  }
+
+  // ---------- One themed context menu, reused everywhere ----------
+  // items: { label, kbd?, action, disabled? } | '-' (separator) | falsy (skipped)
+  let ctxOpen = false, ctxDone = null;
+  function closeCtx() { ctxDone?.(false); }
+  function showCtx(x, y, items, focusFirst = false) {
+    closeCtx();
+    const menu = $('ctx');
+    menu.replaceChildren();
+    for (const it of items) {
+      if (!it) continue;
+      if (it === '-') {
+        if (menu.lastElementChild && menu.lastElementChild.tagName !== 'HR') menu.append(document.createElement('hr'));
+        continue;
+      }
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'menuitem');
+      b.append(document.createTextNode(it.label));
+      if (it.kbd) { const k = document.createElement('kbd'); k.textContent = it.kbd; b.append(k); }
+      if (it.disabled) b.disabled = true;
+      b._act = it.action;
+      menu.append(b);
+    }
+    while (menu.lastElementChild?.tagName === 'HR') menu.lastElementChild.remove();
+    if (!menu.childElementCount) { document.querySelectorAll('.ctx-target').forEach(el => el.classList.remove('ctx-target')); return; }
+
+    menu.style.left = '0px'; menu.style.top = '0px';
+    menu.hidden = false;
+    const r = menu.getBoundingClientRect(), m = 4;
+    let left = x, top = y;
+    if (left + r.width > innerWidth - m) left = Math.max(m, x - r.width);
+    if (top + r.height > innerHeight - m) top = Math.max(m, innerHeight - r.height - m);
+    menu.style.left = Math.round(left) + 'px'; menu.style.top = Math.round(top) + 'px';
+    ctxOpen = true;
+
+    const prevFocus = document.activeElement;
+    const btns = () => [...menu.querySelectorAll('button:not([disabled])')];
+    const done = restoreFocus => {
+      menu.hidden = true; ctxOpen = false; ctxDone = null;
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('wheel', onWheel, true);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('resize', onBlur);
+      menu.removeEventListener('click', onClick);
+      document.querySelectorAll('.ctx-target').forEach(el => el.classList.remove('ctx-target'));
+      if (restoreFocus && prevFocus?.isConnected) prevFocus.focus();
+    };
+    const onDown = e => { if (!menu.contains(e.target)) done(false); };
+    const onWheel = e => { if (!menu.contains(e.target)) done(false); };
+    const onBlur = () => done(false);
+    const onClick = e => {
+      const b = e.target.closest('button');
+      if (!b || b.disabled) return;
+      const act = b._act;
+      done(false);
+      act?.();
+    };
+    const onKey = e => {
+      e.stopPropagation();
+      const list = btns(), i = list.indexOf(document.activeElement);
+      if (e.key === 'Escape') { e.preventDefault(); done(true); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); list[(i + 1) % list.length]?.focus(); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); list[i < 0 ? list.length - 1 : (i - 1 + list.length) % list.length]?.focus(); return; }
+      if (e.key === 'Home') { e.preventDefault(); list[0]?.focus(); return; }
+      if (e.key === 'End') { e.preventDefault(); list[list.length - 1]?.focus(); return; }
+      if ((e.key === 'Enter' || e.key === ' ') && i >= 0) { e.preventDefault(); list[i].click(); return; }
+      e.preventDefault();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('wheel', onWheel, true);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('resize', onBlur);
+    menu.addEventListener('click', onClick);
+    ctxDone = done;
+    if (focusFirst) btns()[0]?.focus();
+  }
+
+  // Where to open a menu: mouse position, or under the element for the keyboard (Menu key / Shift+F10).
+  function menuPoint(e, el) {
+    if (e.clientX || e.clientY) return [e.clientX, e.clientY, false];
+    const r = el?.getBoundingClientRect?.();
+    return r ? [r.left + 16, r.bottom, true] : [40, 40, true];
+  }
+
+  // ---------- Close several tabs at once ----------
+  async function closeTabs(list) {
+    list = list.filter(t => tabs.includes(t));
+    if (!list.length || dlgOpen) return;
+    if (list.length === 1) return closeTab(list[0]);
+    const dirty = list.filter(t => t.dirty);
+    if (dirty.length) {
+      const shown = dirty.slice(0, 5).map(t => '• ' + t.name).join('\n') + (dirty.length > 5 ? `\n…and ${dirty.length - 5} more` : '');
+      const choice = await ask({
+        title: dirty.length === 1 ? `Save changes to "${dirty[0].name}"?` : `Save changes to ${dirty.length} files?`,
+        message: shown + "\n\nYour changes will be lost if you don't save them.",
+        buttons: [
+          { id: 'discard', label: "Don't Save" },
+          { id: 'cancel', label: 'Cancel', gapBefore: true },
+          { id: 'save', label: dirty.length === 1 ? 'Save' : 'Save All', primary: true }
+        ]
+      });
+      if (choice === 'cancel') return;
+      if (choice === 'save') {
+        for (const t of dirty) if (tabs.includes(t) && !(await save(t))) return; // stop if a save is cancelled
+      }
+    }
+    // Move to a tab that stays open first, so we don't flick through closing ones.
+    if (active && list.includes(active)) {
+      const i = tabs.indexOf(active);
+      const keep = tabs.slice(i + 1).find(t => !list.includes(t)) || tabs.slice(0, i).reverse().find(t => !list.includes(t));
+      if (keep) switchTo(keep);
+    }
+    for (const t of list) if (tabs.includes(t)) { rememberClosed(t); dropTab(t); }
+  }
+
+  // ---------- Tab menus ----------
+  function tabMenu(t, x, y, kb) {
+    const i = tabs.indexOf(t);
+    const others = tabs.filter(o => o !== t);
+    const right = tabs.slice(i + 1);
+    const saved = tabs.filter(o => !o.dirty);
+    const inFolder = !!(t.path && root?.path && isUnder(t.path, root.path));
+    showCtx(x, y, [
+      { label: 'Close', kbd: 'Ctrl+W', action: () => closeTab(t) },
+      { label: 'Close Others', disabled: !others.length, action: () => closeTabs(others) },
+      { label: 'Close to the Right', disabled: !right.length, action: () => closeTabs(right) },
+      { label: 'Close Saved', disabled: !saved.length, action: () => closeTabs(saved) },
+      { label: 'Close All', action: () => closeTabs([...tabs]) },
+      '-',
+      t.path && { label: 'Copy Path', action: () => copyText(t.path) },
+      inFolder && { label: 'Copy Relative Path', action: () => copyText(relPath(t.path)) },
+      { label: 'Copy Name', action: () => copyText(t.name) },
+      '-',
+      inFolder && { label: 'Reveal in Explorer', action: () => revealInTree(t.path) },
+      isTauri && t.path && { label: 'Show in Windows Explorer', action: () => showInOS(t.path) }
+    ], kb);
+  }
+
+  function tabBarMenu(x, y, kb) {
+    showCtx(x, y, [
+      { label: 'New File', kbd: 'Ctrl+N', action: newFile },
+      { label: 'Reopen Closed Tab', kbd: 'Ctrl+Shift+T', disabled: !closedTabs.length, action: reopenClosed },
+      '-',
+      { label: 'Close Saved', disabled: !tabs.some(t => !t.dirty), action: () => closeTabs(tabs.filter(t => !t.dirty)) },
+      { label: 'Close All', action: () => closeTabs([...tabs]) }
+    ], kb);
+  }
+
+  // ---------- Explorer menus ----------
+  const canFs = n => isTauri && !!n?.path;
+  const canCreateIn = n => canFs(n) || !!n?.handle;
+  const canRename = n => canFs(n) || typeof n?.handle?.move === 'function';
+
+  function nodeMenu(n, x, y, kb) {
+    const pathItems = n.path ? [
+      { label: 'Copy Path', action: () => copyText(n.path) },
+      { label: 'Copy Relative Path', action: () => copyText(relPath(n.path)) }
+    ] : [{ label: 'Copy Name', action: () => copyText(n.name) }];
+    const items = n.kind === 'file' ? [
+      { label: 'Open', action: () => openNode(n) },
+      '-',
+      canRename(n) && { label: 'Rename', kbd: 'F2', action: () => startRename(n) },
+      canFs(n) && { label: 'Delete', kbd: 'Delete', action: () => deleteNode(n) },
+      '-',
+      ...pathItems,
+      '-',
+      canFs(n) && { label: 'Show in Windows Explorer', action: () => showInOS(n.path) }
+    ] : [
+      canCreateIn(n) && { label: 'New File…', action: () => startNew('file', n) },
+      canCreateIn(n) && { label: 'New Folder…', action: () => startNew('folder', n) },
+      '-',
+      canRename(n) && { label: 'Rename', kbd: 'F2', action: () => startRename(n) },
+      canFs(n) && { label: 'Delete', kbd: 'Delete', action: () => deleteNode(n) },
+      '-',
+      ...pathItems,
+      '-',
+      { label: n.open ? 'Collapse' : 'Expand', action: () => toggleDir(n) },
+      canFs(n) && { label: 'Show in Windows Explorer', action: () => showInOS(n.path) }
+    ];
+    showCtx(x, y, items, kb);
+  }
+
+  function emptyMenu(x, y, kb) {
+    if (!root) {
+      showCtx(x, y, [{ label: 'Open Folder…', kbd: 'Ctrl+K Ctrl+O', action: openFolder }], kb);
+      return;
+    }
+    showCtx(x, y, [
+      canCreateIn(root) && { label: 'New File…', action: () => startNew('file', root) },
+      canCreateIn(root) && { label: 'New Folder…', action: () => startNew('folder', root) },
+      '-',
+      { label: 'Refresh', action: refreshFolder },
+      { label: 'Collapse All', action: collapseAll },
+      '-',
+      { label: 'Open Folder…', kbd: 'Ctrl+K Ctrl+O', action: openFolder },
+      root.path && { label: 'Copy Path', action: () => copyText(root.path) },
+      canFs(root) && { label: 'Show in Windows Explorer', action: () => showInOS(root.path) }
+    ], kb);
+  }
+
+  // ---------- Reveal a file in ashPad's Explorer ----------
+  async function revealInTree(p) {
+    if (!root?.path || !isUnder(p, root.path)) return;
+    setExplorer(true);
+    const parts = relPath(p).split(/[\\/]/).filter(Boolean);
+    let node = root;
+    try {
+      for (let k = 0; k < parts.length - 1; k++) {
+        await loadChildren(node);
+        const next = node.children.find(c => c.kind === 'dir' && c.name.toLowerCase() === parts[k].toLowerCase());
+        if (!next) break;
+        next.open = true; node = next;
+        await loadChildren(node);
+      }
+    } catch (e) { fail('Could not reveal file', e); }
+    renderTree();
+    focusNodeByPath(p, true);
+  }
+
+  function focusNodeByPath(p, flash = false) {
+    for (const [id, n] of nodeIndex) {
+      if (!n.path || !samePath(n.path, p)) continue;
+      const el = $('tree').querySelector(`[data-node="${id}"]`);
+      if (!el) return;
+      el.scrollIntoView({ block: 'nearest' });
+      el.focus({ preventScroll: true });
+      if (flash) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900); }
+      return;
+    }
+  }
+
+  // ---------- Inline new / rename box in the tree ----------
+  // { mode: 'file'|'folder'|'rename', parent, node?, value?, inp?, busy?, selected?, fromBlur? }
+  let editing = null;
+
+  function editRow(depth, kind, value, open) {
+    const job = editing;
+    const row = document.createElement('div');
+    row.className = 'node edit ' + kind;
+    row.style.setProperty('--d', depth);
+    if (kind === 'dir') row.setAttribute('aria-expanded', String(!!open));
+    const tw = document.createElement('span'); tw.className = 'tw';
+    if (kind === 'dir') tw.innerHTML = CHEVRON;
+    const ic = document.createElement('span'); ic.className = 'ico';
+    ic.innerHTML = kind === 'dir' ? (open ? FOLDER_OPEN : FOLDER) : fileIcon(value);
+    const inp = document.createElement('input');
+    inp.type = 'text'; inp.className = 'ren'; inp.value = value;
+    inp.spellcheck = false; inp.autocomplete = 'off';
+    inp.setAttribute('aria-label', job.mode === 'rename' ? 'New name' : kind === 'dir' ? 'Folder name' : 'File name');
+    inp.addEventListener('input', () => {
+      job.value = inp.value;
+      if (kind !== 'dir') ic.innerHTML = fileIcon(inp.value);
+      const v = inp.value.trim();
+      inp.classList.toggle('bad', !!v && !!badName(v));
+    });
+    inp.addEventListener('keydown', e => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); commitEdit(inp, false); }
+      else if (e.key === 'Escape') { e.preventDefault(); cancelEdit(true); }
+    });
+    inp.addEventListener('blur', () => { if (editing === job && job.inp === inp && !job.busy) commitEdit(inp, true); });
+    row.append(tw, ic, inp);
+    job.inp = inp;
+    return row;
+  }
+
+  const editingLive = () => !!(editing && editing.inp && editing.inp.isConnected);
+
+  async function startNew(mode, parent) {
+    if (editingLive() || !parent || !canCreateIn(parent)) return;
+    editing = null;
+    setExplorer(true);
+    if (parent !== root) {
+      parent.open = true;
+      try { await loadChildren(parent); } catch (e) { fail('Could not read folder', e); return; }
+    }
+    editing = { mode, parent };
+    renderTree();
+    editing?.inp?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function startRename(n) {
+    if (editingLive() || !n || !canRename(n)) return;
+    editing = { mode: 'rename', node: n, parent: n.parent || root };
+    renderTree();
+  }
+
+  function cancelEdit(refocus) {
+    const job = editing;
+    if (!job) return;
+    editing = null;
+    renderTree();
+    if (refocus && job.mode === 'rename') nodeEl(job.node)?.focus();
+  }
+
+  async function commitEdit(inp, fromBlur) {
+    const job = editing;
+    if (!job || job.busy || job.inp !== inp) return;
+    const name = inp.value.trim();
+    if (!name || (job.mode === 'rename' && name === job.node.name)) { cancelEdit(!fromBlur); return; }
+    const err = badName(name);
+    if (err) {
+      toast(err);
+      if (fromBlur) cancelEdit(false); else inp.focus();
+      return;
+    }
+    job.busy = true; job.fromBlur = fromBlur;
+    try {
+      if (job.mode === 'rename') await doRename(job, name);
+      else await doCreate(job, name);
+    } catch (e) {
+      console.error('[ashPad]', e);
+      toast((job.mode === 'rename' ? 'Could not rename: ' : 'Could not create: ') + errText(e));
+      job.busy = false;
+      if (editing === job && !fromBlur && job.inp?.isConnected) job.inp.focus();
+      else if (editing === job) cancelEdit(false);
+    }
+  }
+
+  async function doCreate(job, name) {
+    const parent = job.parent, kind = job.mode;
+    let newPath = null, newHandle = null;
+    if (canFs(parent)) {
+      newPath = joinPath(parent.path, name);
+      await invoke(kind === 'file' ? 'create_file' : 'create_dir', { path: newPath });
+    } else if (parent.handle) {
+      const exists = await parent.handle.getFileHandle(name).then(() => true, () => false) ||
+        await parent.handle.getDirectoryHandle(name).then(() => true, () => false);
+      if (exists) throw 'A file or folder with that name already exists.';
+      newHandle = kind === 'file'
+        ? await parent.handle.getFileHandle(name, { create: true })
+        : await parent.handle.getDirectoryHandle(name, { create: true });
+    } else return;
+    editing = null;
+    await reloadDir(parent).catch(() => {});
+    renderTree();
+    if (kind === 'file') {
+      if (newPath) await openPath(newPath);
+      else if (newHandle) await openHandle(newHandle);
+    } else if (newPath && !job.fromBlur) {
+      focusNodeByPath(newPath, true);
+    }
+  }
+
+  async function doRename(job, name) {
+    const n = job.node, parent = n.parent || root;
+    if (canFs(n)) {
+      const oldPath = n.path, newPath = joinPath(parentPath(oldPath), name);
+      await invoke('rename_path', { from: oldPath, to: newPath });
+      // Keep open tabs pointing at the right file.
+      for (const t of tabs) {
+        if (!t.path) continue;
+        if (samePath(t.path, oldPath)) { t.path = newPath; renameTab(t, name); }
+        else if (n.kind === 'dir' && isUnder(t.path, oldPath)) t.path = newPath + String(t.path).slice(trimSep(oldPath).length);
+      }
+      editing = null;
+      await reloadDir(parent).catch(() => {});
+      const fresh = parent.children?.find(c => samePath(c.path, newPath));
+      if (fresh && n.kind === 'dir' && n.open) { fresh.open = true; await reloadDir(fresh).catch(() => {}); }
+      renderTree(); renderTabs(); updateTitle(); saveSession();
+      if (!job.fromBlur) focusNodeByPath(newPath);
+    } else if (typeof n.handle?.move === 'function') {
+      const affected = [];
+      for (const t of tabs) if (t.handle && await t.handle.isSameEntry(n.handle).catch(() => false)) affected.push(t);
+      await n.handle.move(name);
+      for (const t of affected) renameTab(t, name);
+      editing = null;
+      await reloadDir(parent).catch(() => {});
+      renderTree(); renderTabs(); updateTitle();
+    }
+  }
+
+  // ---------- Delete (to the Recycle Bin, desktop app only) ----------
+  async function deleteNode(n) {
+    if (!canFs(n) || dlgOpen || editingLive()) return;
+    const choice = await ask({
+      title: `Move "${n.name}" to the Recycle Bin?`,
+      message: n.kind === 'dir'
+        ? 'This folder and everything in it will be moved to the Recycle Bin.'
+        : 'You can restore it from the Recycle Bin.',
+      buttons: [
+        { id: 'cancel', label: 'Cancel', gapBefore: true },
+        { id: 'delete', label: 'Delete', primary: true }
+      ]
+    });
+    if (choice !== 'delete') return;
+    try { await invoke('trash_path', { path: n.path }); }
+    catch (e) { fail('Could not delete: ' + errText(e), e); return; }
+    // Clean tabs close; tabs with unsaved changes stay open as unsaved copies.
+    for (const t of [...tabs]) {
+      if (!t.path) continue;
+      if (samePath(t.path, n.path) || (n.kind === 'dir' && isUnder(t.path, n.path))) {
+        if (t.dirty) t.path = null; else dropTab(t);
+      }
+    }
+    await reloadDir(n.parent || root).catch(() => {});
+    renderTree(); renderTabs(); updateTitle(); saveSession();
+    toast('Moved to the Recycle Bin');
+  }
+
+  // ---------- Wire menus + explorer keys ----------
+  function wireContextMenus() {
+    const bar = document.querySelector('.tabbar');
+    bar.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const el = e.target.closest('.tab');
+      const t = el && tabs.find(x => String(x.id) === el.dataset.id);
+      if (t) {
+        el.classList.add('ctx-target');
+        const [x, y, kb] = menuPoint(e, el);
+        tabMenu(t, x, y, kb);
+      } else {
+        const [x, y, kb] = menuPoint(e, bar);
+        tabBarMenu(x, y, kb);
+      }
+    });
+
+    const tree = $('tree');
+    tree.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (e.target.closest('.edit')) return;
+      const el = e.target.closest('[data-node]');
+      const n = el && nodeIndex.get(el.dataset.node);
+      if (n) {
+        el.classList.add('ctx-target');
+        el.focus({ preventScroll: true });
+        const [x, y, kb] = menuPoint(e, el);
+        nodeMenu(n, x, y, kb);
+      } else {
+        const [x, y, kb] = menuPoint(e, tree);
+        emptyMenu(x, y, kb);
+      }
+    });
+    tree.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      const el = e.target.closest?.('[data-node]');
+      const n = el && nodeIndex.get(el.dataset.node);
+      if (!n) return;
+      if (e.key === 'F2') { e.preventDefault(); startRename(n); }
+      else if (e.key === 'Delete') { e.preventDefault(); deleteNode(n); }
+    });
+  }
+
+  // ---------- Hide everything that gives away "this is a browser" ----------
+  function wireNoBrowserChrome() {
+    // 1) Never show the browser's right-click menu. The editor keeps Monaco's own menu
+    //    (it opens before this runs); tabs and the Explorer have ashPad's menu.
+    window.addEventListener('contextmenu', e => e.preventDefault());
+
+    // 2) Browser keys: reload, print, view source, downloads, devtools, find bar, back/forward.
+    window.addEventListener('keydown', e => {
+      const k = (e.key || '').toLowerCase();
+      const ctrl = e.ctrlKey || e.metaKey;
+      const el = e.target && e.target.nodeType === 1 ? e.target : null;
+      const inEditor = !!el?.closest('#editor');
+      const inField = !inEditor && !!el?.closest('input, textarea, select');
+      const block = () => { e.preventDefault(); };
+
+      if (k === 'f5' || k === 'f12' || k === 'browserback' || k === 'browserforward' || k === 'browserrefresh') return block();
+      if (ctrl && k === 'r') return block();
+      if (ctrl && e.shiftKey && (k === 'i' || k === 'j' || k === 'c' || k === 'delete')) return block();
+      if (e.altKey && !ctrl && (k === 'arrowleft' || k === 'arrowright') && !inEditor) return block();
+      if (inEditor) return; // Monaco handles its own keys
+
+      if (k === 'f3' || k === 'f7') return block();
+      if (ctrl && !e.altKey) {
+        if (k === 'f') { block(); if (!dlgOpen && !ctxOpen) run('find'); return; }
+        if (k === 'h') { block(); if (!dlgOpen && !ctxOpen) run('replace'); return; }
+        if (k === 'g') { block(); if (!dlgOpen && !ctxOpen) run('goto'); return; }
+        if (k === 'a' && !inField) return block();
+        if (['u', 'j', 'd', 'l', 'e'].includes(k)) return block();
+      }
+    }, true);
+
+    // 3) No drag ghosts of icons/text (tab reordering still works).
+    document.addEventListener('dragstart', e => {
+      const el = e.target?.nodeType === 1 ? e.target : e.target?.parentElement;
+      if (!el?.closest('.tab') && !el?.closest('#editor')) e.preventDefault();
+    }, true);
+
+    // 4) No middle-click auto-scroll circle outside the editor.
+    document.addEventListener('mousedown', e => {
+      if (e.button === 1 && !e.target.closest?.('#editor')) e.preventDefault();
+    }, true);
+  }
+
   // ---------- Commands ----------
   const runAction = id => { ed.focus(); ed.getAction(id)?.run(); };
   const pops = {};
@@ -988,6 +1606,8 @@
 
   function wireUI() {
     wireTooltips();
+    wireNoBrowserChrome();
+    wireContextMenus();
     // Popovers: the ☰ menu, and Settings (opened from the menu). Only one open at a time.
     const menuBtn = $('menuBtn');
     const popPairs = [['menu', $('menu')], ['settings', $('settings')]];
@@ -1040,7 +1660,7 @@
     // Keyboard shortcuts (capture phase so they win over the browser where allowed).
     let chordK = 0;
     window.addEventListener('keydown', e => {
-      if (dlgOpen) return;
+      if (dlgOpen || ctxOpen) return;
       const ctrl = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase(), c = e.code;
       let cmd = null, act = null;
       if (e.key === 'Escape' && anyOpen()) { closeAll(); ed?.focus(); e.preventDefault(); return; }
@@ -1175,7 +1795,6 @@
       model: null,
       automaticLayout: true,
       theme: monacoThemeName(),
-      fontFamily: '"Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace',
       lineNumbersMinChars: 3,
       glyphMargin: false,
       showFoldingControls: 'mouseover',

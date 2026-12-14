@@ -131,6 +131,87 @@ fn list_dir(path: String) -> Result<Vec<DirEntryInfo>, String> {
     Ok(out)
 }
 
+// ---------- Fonts installed on this PC (for Settings → Font) ----------
+#[derive(Serialize)]
+struct FontInfo { name: String, mono: bool }
+
+// Read only when the Font list is opened, so startup isn't affected.
+#[tauri::command]
+async fn list_fonts() -> Vec<FontInfo> {
+    let mut db = fontdb::Database::new();
+    db.load_system_fonts();
+    let mut map: std::collections::BTreeMap<String, bool> = std::collections::BTreeMap::new();
+    for face in db.faces() {
+        if let Some((name, _)) = face.families.first() {
+            if name.starts_with('@') || name.trim().is_empty() { continue; }
+            let e = map.entry(name.clone()).or_insert(false);
+            *e = *e || face.monospaced;
+        }
+    }
+    let mut out: Vec<FontInfo> = map.into_iter().map(|(name, mono)| FontInfo { name, mono }).collect();
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out
+}
+
+// ---------- Explorer file actions ----------
+
+// New empty file. Fails if anything with that name already exists.
+#[tauri::command]
+fn create_file(path: String) -> Result<(), String> {
+    if Path::new(&path).exists() {
+        return Err("A file or folder with that name already exists.".into());
+    }
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn create_dir(path: String) -> Result<(), String> {
+    if Path::new(&path).exists() {
+        return Err("A file or folder with that name already exists.".into());
+    }
+    fs::create_dir(&path).map_err(|e| e.to_string())
+}
+
+// Rename in place. A case-only change (a.txt -> A.txt) is allowed.
+#[tauri::command]
+fn rename_path(from: String, to: String) -> Result<(), String> {
+    let case_only = from.to_lowercase() == to.to_lowercase();
+    if !case_only && Path::new(&to).exists() {
+        return Err("A file or folder with that name already exists.".into());
+    }
+    fs::rename(&from, &to).map_err(|e| e.to_string())
+}
+
+// Moves to the Recycle Bin (never a permanent delete). Runs off the UI thread.
+#[tauri::command]
+async fn trash_path(path: String) -> Result<(), String> {
+    trash::delete(&path).map_err(|e| e.to_string())
+}
+
+// Opens Windows Explorer with the file or folder selected.
+#[tauri::command]
+fn reveal_in_explorer(path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer.exe")
+            .raw_arg(format!("/select,\"{}\"", path))
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Err("Only available on Windows.".into())
+    }
+}
+
 // Window placement rules:
 // - First launch: 80% of the screen, centred.
 // - Later launches: the saved size/position, but never bigger than the screen
@@ -236,7 +317,13 @@ pub fn run() {
             read_text_file,
             write_text_file,
             is_dir,
-            list_dir
+            list_dir,
+            create_file,
+            create_dir,
+            rename_path,
+            trash_path,
+            reveal_in_explorer,
+            list_fonts
         ])
         .run(tauri::generate_context!())
         .expect("error while running ashPad");
