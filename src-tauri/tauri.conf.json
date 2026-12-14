@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ashPad",
+  "version": "1.0.0",
+  "identifier": "com.ashishrai.ashpad",
+  "build": {
+    "beforeDevCommand": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\prepare-dist.ps1",
+    "beforeBuildCommand": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\prepare-dist.ps1",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "ashPad",
+        "width": 1200,
+        "height": 760,
+        "minWidth": 520,
+        "minHeight": 420,
+        "resizable": true,
+        "decorations": false,
+        "center": false,
+        "focus": true,
+        "shadow": true,
+        "visible": false,
+        "transparent": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' asset:; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: data: blob:; font-src 'self' asset: data:; connect-src 'self' ipc: http://ipc.localhost; worker-src 'self' blob: data:; object-src 'none'; frame-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "shortDescription": "A fast, local Monaco-based code and text editor.",
+    "longDescription": "ashPad is a lightweight native editor for notes, scripts, configuration files, and quick code changes.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

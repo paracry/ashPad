@@ -1,0 +1,11 @@
+# Build output (made by the build, never upload)
+dist/
+node_modules/
+package-lock.json
+src-tauri/target/
+src-tauri/gen/
+
+# Personal notes, stays on your PC only
+MY-BUILD-GUIDE.md
+
+*.log
