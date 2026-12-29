@@ -1,11 +1,15 @@
 name: Build ashPad
-
-# Runs only when you start it (Actions tab -> Run workflow) or push a tag like v1.0.1.
+# Runs when you push a tag like v3.0.0, or from Actions -> Build ashPad -> Run workflow.
+# Builds the installer and publishes it as a GitHub release.
+# A manual run publishes to the tag v<version> from src-tauri/tauri.conf.json.
 on:
   workflow_dispatch:
   push:
     tags:
       - "v*"
+
+permissions:
+  contents: write   # needed to create the release
 
 jobs:
   build-windows:
@@ -30,14 +34,36 @@ jobs:
       - name: Install Tauri CLI
         run: npm install
 
-      - name: Build installers
+      # The app loads Monaco from vendor/monaco/vs, committed to the repo.
+      - name: Check Monaco is in the repo
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "vendor/monaco/vs/loader.js")) {
+            throw "vendor/monaco/vs is missing. Commit the Monaco folder you use locally."
+          }
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build installer
         run: npx tauri build
 
-      - name: Upload installers
+      - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: ashPad-installers
-          path: |
-            src-tauri/target/release/bundle/msi/*.msi
-            src-tauri/target/release/bundle/nsis/*.exe
+          name: ashPad-installer
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          name: ashPad v${{ steps.ver.outputs.version }}
+          files: src-tauri/target/release/bundle/nsis/*-setup.exe
+          fail_on_unmatched_files: true
+          generate_release_notes: true

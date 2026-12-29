@@ -1,0 +1,59 @@
+{
+  // ashPad theme: Purple Dark
+  // Copy everything into Menu → Preferences → Edit theme.json, then press Ctrl+S.
+  "name": "Purple Dark",
+  "extends": "dark",
+  "dark": true,
+  "ui": {
+    "frame": "#1b1726",
+    "frameHover": "#2a2440",
+    "editor": "#13111c",
+    "blackBackground": "#000000",
+    "text": "#e9e4f5",
+    "mutedText": "#8f86a8",
+    "accent": "#b48cff",
+    "unsavedLine": "#b48cff",
+    "border": "#2c2640",
+    "menu": "#211c30",
+    "hover": "#352d4f",
+    "closeHover": "#e81123"
+  },
+  "editor": {
+    "foreground": "#e9e4f5",
+    "selection": "#3d3260",
+    "inactiveSelection": "#3d326099",
+    "lineHighlight": "#1c1829",
+    "lineNumber": "#564d70",
+    "activeLineNumber": "#cfc6ea",
+    "cursor": "#d6bcff",
+    "indentGuide": "#2a2440",
+    "activeIndentGuide": "#4a4068",
+    "whitespace": "#3a3352",
+    "ruler": "#2a2440",
+    "findMatch": "#ffcb6b66",
+    "findMatchHighlight": "#ffcb6b33",
+    "wordHighlight": "#e9e4f514",
+    "bracketMatch": "#b48cff33",
+    "scrollbar": "#8f86a84d",
+    "widget": "#1b1726",
+    "widgetBorder": "#2c2640"
+  },
+  "syntax": {
+    "text": "#e9e4f5",
+    "comment": { "color": "#6c6488", "style": "italic" },
+    "keyword": "#ff79c6",
+    "operator": "#ff79c6",
+    "string": "#c3e88d",
+    "regexp": "#c3e88d",
+    "number": "#f78c6c",
+    "constant": "#f78c6c",
+    "type": { "color": "#82aaff", "style": "italic" },
+    "function": "#b48cff",
+    "variable": "#e9e4f5",
+    "tag": "#ff79c6",
+    "attribute": "#b48cff",
+    "attributeValue": "#c3e88d",
+    "key": "#82aaff",
+    "delimiter": "#a9a1c4"
+  }
+}

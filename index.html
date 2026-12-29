@@ -15,88 +15,137 @@
   <link rel="stylesheet" href="./src/ashpad.css">
 </head>
 <body spellcheck="false">
-  <header id="titlebar" class="bar titlebar" data-tauri-drag-region>
-    <div class="pop-wrap">
-      <button id="menuBtn" class="icon-btn" type="button" title="Menu: files, find, view, settings" aria-label="Menu" aria-haspopup="menu" aria-expanded="false">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M3 8h10M3 11.5h10"/></svg>
-      </button>
-      <div id="menu" class="pop menu" role="menu" hidden>
-        <button type="button" role="menuitem" data-cmd="new">New<kbd>Ctrl+N</kbd></button>
-        <button type="button" role="menuitem" data-cmd="open">Open File…<kbd>Ctrl+O</kbd></button>
-        <button type="button" role="menuitem" data-cmd="folder">Open Folder…<kbd>Ctrl+K Ctrl+O</kbd></button>
-        <button type="button" role="menuitem" data-cmd="save">Save<kbd>Ctrl+S</kbd></button>
-        <button type="button" role="menuitem" data-cmd="saveas">Save As…<kbd>Ctrl+Shift+S</kbd></button>
-        <hr>
-        <button type="button" role="menuitem" data-cmd="find">Find<kbd>Ctrl+F</kbd></button>
-        <button type="button" role="menuitem" data-cmd="replace">Replace<kbd>Ctrl+H</kbd></button>
-        <button type="button" role="menuitem" data-cmd="goto">Go to Line<kbd>Ctrl+G</kbd></button>
-        <button type="button" role="menuitem" data-cmd="format">Format Document<kbd>Shift+Alt+F</kbd></button>
-        <hr>
-        <button type="button" role="menuitem" data-cmd="explorer">Toggle Explorer<kbd>Ctrl+B</kbd></button>
-        <button type="button" role="menuitem" data-cmd="wrap">Toggle Word Wrap<kbd>Alt+Z</kbd></button>
-        <button type="button" role="menuitem" data-cmd="zoomin">Zoom In<kbd>Ctrl+=</kbd></button>
-        <button type="button" role="menuitem" data-cmd="zoomout">Zoom Out<kbd>Ctrl+-</kbd></button>
-        <button type="button" role="menuitem" data-cmd="zoomreset">Reset Zoom<kbd>Ctrl+0</kbd></button>
-        <hr>
-        <button type="button" role="menuitem" data-cmd="settings">Settings<kbd>Ctrl+,</kbd></button>
-        <button type="button" role="menuitem" data-cmd="close">Close Tab<kbd>Ctrl+W</kbd></button>
-        <button type="button" role="menuitem" data-cmd="reopen">Reopen Closed Tab<kbd>Ctrl+Shift+T</kbd></button>
+  <!-- Menu: docked at the top-left of the window, over the sidebar / title bar. -->
+  <div id="menuDock" class="pop-wrap menu-dock">
+    <button id="menuBtn" class="icon-btn" type="button" title="Menu" aria-label="Menu" aria-haspopup="menu" aria-expanded="false">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h10"/></svg>
+    </button>
+    <div id="menu" class="pop menu m-panel" role="menu" hidden>
+      <div class="m-arrow up" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></div>
+      <div class="m-scroll">
+        <button type="button" role="menuitem" class="m-cat" data-sub="file" aria-haspopup="menu" aria-expanded="false">File</button>
+        <button type="button" role="menuitem" class="m-cat" data-sub="edit" aria-haspopup="menu" aria-expanded="false">Edit</button>
+        <button type="button" role="menuitem" class="m-cat" data-sub="view" aria-haspopup="menu" aria-expanded="false">View</button>
+        <button type="button" role="menuitem" class="m-cat" data-sub="prefs" aria-haspopup="menu" aria-expanded="false">Preferences</button>
         <hr>
         <button type="button" role="menuitem" data-cmd="about">About ashPad</button>
       </div>
-      <div id="settings" class="pop settings" role="dialog" aria-label="Settings" hidden>
-        <div class="set-head">Settings</div>
-
-        <label class="row"><span>Theme</span><select id="setTheme"></select></label>
-        <label class="row" id="blackRow"><span>Pitch black background</span><input type="checkbox" data-pref="black"></label>
-        <label class="row"><span>Font size</span><input id="setFont" type="number" min="8" max="40" step="1" autocomplete="off"></label>
-        <label class="row"><span>Font</span><select id="setFontFamily" title="Fonts installed on this PC"></select></label>
-        <label class="row"><span>Tab size</span>
-          <select id="setTab"><option value="2">2</option><option value="4">4</option><option value="8">8</option></select>
-        </label>
-
-        <div class="set-group">Editing</div>
-        <label class="row"><span>Suggestions while typing</span><input type="checkbox" data-pref="suggest"></label>
-        <label class="row"><span>Parameter hints</span><input type="checkbox" data-pref="paramHints"></label>
-        <label class="row"><span>Hover info</span><input type="checkbox" data-pref="hover"></label>
-        <label class="row"><span>Error checking (JS/TS/JSON/CSS)</span><input type="checkbox" data-pref="diagnostics"></label>
-        <label class="row"><span>Auto-close brackets &amp; quotes</span><input type="checkbox" data-pref="autoClose"></label>
-        <label class="row"><span>Format on paste</span><input type="checkbox" data-pref="formatPaste"></label>
-
-        <div class="set-group">View</div>
-        <label class="row"><span>Minimap</span><input type="checkbox" data-pref="mini"></label>
-        <label class="row"><span>Sticky scroll</span><input type="checkbox" data-pref="sticky"></label>
-        <label class="row"><span>Line numbers</span><input type="checkbox" data-pref="lineNumbers"></label>
-        <label class="row"><span>Word wrap</span><input type="checkbox" data-pref="wrap"></label>
-        <label class="row"><span>Code folding</span><input type="checkbox" data-pref="folding"></label>
-        <label class="row"><span>Bracket pair colours</span><input type="checkbox" data-pref="bracketColors"></label>
-        <label class="row"><span>Indent guides</span><input type="checkbox" data-pref="indentGuides"></label>
-        <label class="row"><span>Show whitespace</span><input type="checkbox" data-pref="whitespace"></label>
-
-        <button id="resetPrefs" class="link-btn" type="button">Reset to defaults</button>
+      <div class="m-arrow down" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></div>
+      <div class="m-panel m-sub" data-panel="file" role="menu" aria-label="File" hidden>
+        <div class="m-arrow up" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></div>
+        <div class="m-scroll">
+          <button type="button" role="menuitem" data-cmd="new">New<kbd>Ctrl+N</kbd></button>
+          <button type="button" role="menuitem" data-cmd="open">Open File…<kbd>Ctrl+O</kbd></button>
+          <button type="button" role="menuitem" data-cmd="folder">Open Folder…<kbd>Ctrl+K Ctrl+O</kbd></button>
+          <hr>
+          <button type="button" role="menuitem" data-cmd="save">Save<kbd>Ctrl+S</kbd></button>
+          <button type="button" role="menuitem" data-cmd="saveas">Save As…<kbd>Ctrl+Shift+S</kbd></button>
+          <hr>
+          <button type="button" role="menuitem" data-cmd="close">Close Tab<kbd>Ctrl+W</kbd></button>
+          <button type="button" role="menuitem" data-cmd="reopen">Reopen Closed Tab<kbd>Ctrl+Shift+T</kbd></button>
+        </div>
+        <div class="m-arrow down" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></div>
+      </div>
+      <div class="m-panel m-sub" data-panel="edit" role="menu" aria-label="Edit" hidden>
+        <div class="m-arrow up" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></div>
+        <div class="m-scroll">
+          <button type="button" role="menuitem" data-cmd="find">Find<kbd>Ctrl+F</kbd></button>
+          <button type="button" role="menuitem" data-cmd="replace">Replace<kbd>Ctrl+H</kbd></button>
+          <button type="button" role="menuitem" data-cmd="goto">Go to Line<kbd>Ctrl+G</kbd></button>
+          <hr>
+          <button type="button" role="menuitem" data-cmd="format">Format Document<kbd>Shift+Alt+F</kbd></button>
+        </div>
+        <div class="m-arrow down" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></div>
+      </div>
+      <div class="m-panel m-sub" data-panel="prefs" role="menu" aria-label="Preferences" hidden>
+        <div class="m-arrow up" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></div>
+        <div class="m-scroll">
+          <button type="button" role="menuitem" data-cmd="settings">Settings…<kbd>Ctrl+,</kbd></button>
+          <hr>
+          <button type="button" role="menuitem" data-cmd="settingsjson">Open settings.json</button>
+          <button type="button" role="menuitem" data-cmd="themejson">Edit theme.json</button>
+        </div>
+        <div class="m-arrow down" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></div>
+      </div>
+      <div class="m-panel m-sub" data-panel="view" role="menu" aria-label="View" hidden>
+        <div class="m-arrow up" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></div>
+        <div class="m-scroll">
+          <button type="button" role="menuitem" data-cmd="explorer">Toggle Explorer<kbd>Ctrl+B</kbd></button>
+          <button type="button" role="menuitem" data-cmd="wrap">Toggle Word Wrap<kbd>Alt+Z</kbd></button>
+          <hr>
+          <button type="button" role="menuitem" data-cmd="zoomin">Zoom In<kbd>Ctrl+=</kbd></button>
+          <button type="button" role="menuitem" data-cmd="zoomout">Zoom Out<kbd>Ctrl+-</kbd></button>
+          <button type="button" role="menuitem" data-cmd="zoomreset">Reset Zoom<kbd>Ctrl+0</kbd></button>
+        </div>
+        <div class="m-arrow down" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></div>
       </div>
     </div>
-
-    <button id="explorerBtn" class="icon-btn" type="button" title="Show / hide Explorer (Ctrl+B)" aria-label="Toggle Explorer" aria-pressed="false">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3.2l1.5 1.6H13c.7 0 1.2.5 1.2 1.2v6c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2Z"/></svg>
-    </button>
-
-    <div class="spacer" data-tauri-drag-region></div>
-    <div class="title" id="winTitle" data-tauri-drag-region>ashPad</div>
-    <button id="themeBtn" class="icon-btn" type="button" title="Switch light / dark theme" aria-label="Switch light or dark theme">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11Z" fill="currentColor"/></svg>
-    </button>
-    <div id="winCtl" class="win-ctl" hidden>
-      <button id="winMin" type="button" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button>
-      <button id="winMax" type="button" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
-      <button id="winClose" class="close" type="button" title="Close (Alt+F4)" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    <div id="settings" class="pop settings" role="dialog" aria-label="Settings" hidden>
+      <nav class="set-nav" aria-label="Settings categories">
+        <div class="set-head">Settings</div>
+        <button type="button" class="set-cat active" data-cat="general" aria-current="true">General</button>
+        <button type="button" class="set-cat" data-cat="editing">Editing</button>
+        <button type="button" class="set-cat" data-cat="view">View</button>
+        <button type="button" class="set-cat" data-cat="types">File types</button>
+        <span class="spacer"></span>
+        <button id="openSettingsJson" class="link-btn" type="button" title="Every setting as a file. Saving applies it.">Open settings.json</button>
+        <button id="openThemeJson" class="link-btn" type="button" title="Every theme colour as a file. Saving applies it.">Edit theme.json</button>
+        <button id="resetPrefs" class="link-btn" type="button">Reset to defaults</button>
+      </nav>
+      <div class="set-body">
+        <section class="set-page" data-page="general">
+          <h3 class="set-title">General</h3>
+          <label class="row"><span>Theme</span><select id="setTheme"></select></label>
+          <label class="row" id="blackRow"><span>Black editor background</span><input type="checkbox" data-pref="black"></label>
+          <label class="row"><span>Font size</span><input id="setFont" type="number" min="8" max="40" step="1" autocomplete="off"></label>
+          <div class="row"><span>Font</span><button id="setFontFamily" class="font-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Fonts installed on this PC"><span class="fb-label">Default</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></div>
+          <label class="row"><span>Tab size</span>
+        <select id="setTab"><option value="2">2</option><option value="4">4</option><option value="8">8</option></select>
+      </label>
+        </section>
+        <section class="set-page" data-page="editing" hidden>
+          <h3 class="set-title">Editing</h3>
+          <label class="row"><span>Suggestions while typing</span><input type="checkbox" data-pref="suggest"></label>
+          <label class="row"><span>Parameter hints</span><input type="checkbox" data-pref="paramHints"></label>
+          <label class="row"><span>Hover info</span><input type="checkbox" data-pref="hover"></label>
+          <label class="row"><span>Error checking (JS/TS/JSON/CSS)</span><input type="checkbox" data-pref="diagnostics"></label>
+          <label class="row"><span>Auto-close brackets &amp; quotes</span><input type="checkbox" data-pref="autoClose"></label>
+          <label class="row"><span>Format on paste</span><input type="checkbox" data-pref="formatPaste"></label>
+        </section>
+        <section class="set-page" data-page="types" hidden>
+          <h3 class="set-title">File types</h3>
+          <p class="set-note">Show ashPad in Windows' <b>Open with</b> menu for these files. Your default apps are never changed, and script or program files (.bat, .ps1, .exe…) are never offered.</p>
+          <p id="ftNote" class="set-note warn" hidden>Available in the installed app only.</p>
+          <div id="ftTools" class="ft-tools">
+            <button type="button" class="link-btn" data-ft="defaults">Defaults</button>
+            <button type="button" class="link-btn" data-ft="all">All</button>
+            <button type="button" class="link-btn" data-ft="none">None</button>
+          </div>
+          <div id="ftList" class="ft-list"></div>
+          <div class="ft-default">
+            <p class="set-note">To make ashPad the <b>default</b> for some of these, tick them, press Apply, then choose ashPad for each one in Windows Settings. Windows only lets you change defaults yourself, not apps.</p>
+            <button id="ftDefault" class="link-btn" type="button">Choose defaults in Windows Settings…</button>
+          </div>
+          <div class="ft-foot"><span id="ftCount" class="ft-count" aria-live="polite"></span><button id="ftApply" class="ft-apply" type="button" disabled>Apply</button></div>
+        </section>
+        <section class="set-page" data-page="view" hidden>
+          <h3 class="set-title">View</h3>
+          <label class="row"><span>Minimap</span><input type="checkbox" data-pref="mini"></label>
+          <label class="row"><span>Sticky scroll</span><input type="checkbox" data-pref="sticky"></label>
+          <label class="row"><span>Line numbers</span><input type="checkbox" data-pref="lineNumbers"></label>
+          <label class="row"><span>Word wrap</span><input type="checkbox" data-pref="wrap"></label>
+          <label class="row"><span>Code folding</span><input type="checkbox" data-pref="folding"></label>
+          <label class="row"><span>Bracket pair colours</span><input type="checkbox" data-pref="bracketColors"></label>
+          <label class="row"><span>Indent guides</span><input type="checkbox" data-pref="indentGuides"></label>
+          <label class="row"><span>Show whitespace</span><input type="checkbox" data-pref="whitespace"></label>
+        </section>
+      </div>
     </div>
-  </header>
-
+  </div>
   <div class="body">
     <aside id="explorer" class="explorer" aria-label="Explorer" hidden>
-      <div class="ex-head">
-        <span id="exTitle" class="ex-title">No folder</span>
+      <div class="ex-head" data-tauri-drag-region>
+        <span id="exTitle" class="ex-title" data-tauri-drag-region>No folder</span>
         <button id="exOpen" class="icon-btn small" type="button" title="Open Folder (Ctrl+K Ctrl+O)" aria-label="Open Folder">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 4.2c0-.7.5-1.2 1.2-1.2h3.2l1.5 1.6H13c.7 0 1.2.5 1.2 1.2v6c0 .7-.5 1.2-1.2 1.2H3c-.7 0-1.2-.5-1.2-1.2Z"/></svg>
         </button>
@@ -120,16 +169,22 @@
       <div id="exSash" class="sash" role="separator" aria-orientation="vertical" aria-label="Resize Explorer" tabindex="0" title="Drag to resize · double-click to reset"></div>
     </aside>
     <section class="pane">
-      <div class="tabbar">
+      <!-- One row: title bar and tab bar together (the window has no native frame). -->
+      <header id="titlebar" class="tabbar titlebar" data-tauri-drag-region>
         <div id="tabs" class="tabs" role="tablist" aria-label="Open files"></div>
         <button id="newBtn" class="icon-btn" type="button" title="New file (Ctrl+N)" aria-label="New file">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>
         </button>
-      </div>
+        <div class="spacer" data-tauri-drag-region></div>
+        <div id="winCtl" class="win-ctl" hidden>
+          <button id="winMin" type="button" title="Minimize" aria-label="Minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg></button>
+          <button id="winMax" type="button" title="Maximize" aria-label="Maximize"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg></button>
+          <button id="winClose" class="close" type="button" title="Close (Alt+F4)" aria-label="Close"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+        </div>
+      </header>
       <main id="editor" class="editor"><div class="loading">Loading editor…</div></main>
     </section>
   </div>
-
   <footer class="status">
     <span id="pos" title="Cursor position · Go to Line (Ctrl+G)">Ln 1, Col 1</span>
     <span id="sel" title="Selected characters"></span>
@@ -139,7 +194,6 @@
     <span title="File encoding (saved as UTF-8)">UTF-8</span>
     <select id="lang" title="Language mode · change syntax colouring" aria-label="Language"></select>
   </footer>
-
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="tip" class="tip" role="tooltip" hidden></div>
   <div id="ctx" class="ctx menu" role="menu" aria-label="Context menu" hidden></div>
@@ -158,12 +212,16 @@
       <p class="about-text">A lightweight, Notepad-simple editor with the power of Monaco.<br>Open, edit, save. Fast, and nothing more.</p>
       <div class="about-by">by Ashu</div>
       <div class="about-name-small">Ashish Rai</div>
-      <div class="about-credits">Built with Monaco Editor and Tauri</div>
+      <button id="aboutGit" class="about-git" type="button" title="Open in your browser">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.4.7 0-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.6 4 .3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2Z"/></svg>
+        <span>github.com/paracry</span>
+      </button>
+      <div class="about-credits">Built with Monaco Editor, Tauri and Rust</div>
       <div class="dlg-btns about-btns"><button id="aboutClose" type="button" class="primary">Close</button></div>
     </div>
   </div>
   <input id="fileInput" type="file" multiple hidden>
-
+  <script src="./src/ashpad-shell.js"></script>
   <script src="./vendor/monaco/vs/loader.js"></script>
   <script src="./src/ashpad.js"></script>
 </body>

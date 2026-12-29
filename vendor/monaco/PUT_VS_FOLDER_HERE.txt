@@ -1,2 +1,0 @@
-Copy your existing Project/vs folder here as vendor/monaco/vs
-Expected: vendor/monaco/vs/loader.js

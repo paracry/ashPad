@@ -1,15 +1,18 @@
 ; ashPad: "Open with" entries ONLY.
-; - Adds ashPad to the Open with list of common code/text files.
+; - The installer adds ashPad to the Open with list of .txt, .js and .css.
+;   More types can be chosen in ashPad: Settings > File types (asked on first start).
 ; - Never sets or changes the DEFAULT app of any file type.
-; - Skips script/executable types (.bat .cmd .ps1 .vbs .reg ...) entirely.
-; - Current user only (HKCU). Everything is removed on uninstall.
+; - Never touches script/executable types (.bat .cmd .ps1 .vbs .reg ...).
+; - Current user only (HKCU). Everything is removed on uninstall, including types chosen later.
 
 !define ASHPAD_PROGID "ashPad.OpenWith"
 !define ASHPAD_APPKEY "Software\Classes\Applications\${MAINBINARYNAME}.exe"
+!define ASHPAD_CAPS "Software\ashPad\Capabilities"
 
 !macro ASHPAD_OPENWITH_ADD EXT
   WriteRegStr HKCU "Software\Classes\${EXT}\OpenWithProgids" "${ASHPAD_PROGID}" ""
   WriteRegStr HKCU "${ASHPAD_APPKEY}\SupportedTypes" "${EXT}" ""
+  WriteRegStr HKCU "${ASHPAD_CAPS}\FileAssociations" "${EXT}" "${ASHPAD_PROGID}"
 !macroend
 
 !macro ASHPAD_OPENWITH_DEL EXT
@@ -28,119 +31,23 @@
   WriteRegStr HKCU "Software\Classes\${ASHPAD_PROGID}\DefaultIcon" "" "$INSTDIR\${MAINBINARYNAME}.exe,0"
   WriteRegStr HKCU "Software\Classes\${ASHPAD_PROGID}\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
 
+  ; Gives ashPad its own page in Settings > Default apps (the user picks defaults there).
+  WriteRegStr HKCU "${ASHPAD_CAPS}" "ApplicationName" "ashPad"
+  WriteRegStr HKCU "${ASHPAD_CAPS}" "ApplicationDescription" "A fast, minimal code and text editor."
+  WriteRegStr HKCU "${ASHPAD_CAPS}" "ApplicationIcon" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+  WriteRegStr HKCU "Software\RegisteredApplications" "ashPad" "${ASHPAD_CAPS}"
+
+  ; Defaults. The rest are chosen in the app (Settings > File types).
   !insertmacro ASHPAD_OPENWITH_ADD ".txt"
-  !insertmacro ASHPAD_OPENWITH_ADD ".text"
-  !insertmacro ASHPAD_OPENWITH_ADD ".log"
-  !insertmacro ASHPAD_OPENWITH_ADD ".md"
-  !insertmacro ASHPAD_OPENWITH_ADD ".markdown"
-  !insertmacro ASHPAD_OPENWITH_ADD ".mdx"
-  !insertmacro ASHPAD_OPENWITH_ADD ".rst"
-  !insertmacro ASHPAD_OPENWITH_ADD ".adoc"
-  !insertmacro ASHPAD_OPENWITH_ADD ".tex"
-  !insertmacro ASHPAD_OPENWITH_ADD ".csv"
-  !insertmacro ASHPAD_OPENWITH_ADD ".tsv"
-  !insertmacro ASHPAD_OPENWITH_ADD ".json"
-  !insertmacro ASHPAD_OPENWITH_ADD ".jsonc"
-  !insertmacro ASHPAD_OPENWITH_ADD ".json5"
-  !insertmacro ASHPAD_OPENWITH_ADD ".xml"
-  !insertmacro ASHPAD_OPENWITH_ADD ".xsd"
-  !insertmacro ASHPAD_OPENWITH_ADD ".xsl"
-  !insertmacro ASHPAD_OPENWITH_ADD ".xslt"
-  !insertmacro ASHPAD_OPENWITH_ADD ".yml"
-  !insertmacro ASHPAD_OPENWITH_ADD ".yaml"
-  !insertmacro ASHPAD_OPENWITH_ADD ".toml"
-  !insertmacro ASHPAD_OPENWITH_ADD ".ini"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cfg"
-  !insertmacro ASHPAD_OPENWITH_ADD ".conf"
-  !insertmacro ASHPAD_OPENWITH_ADD ".config"
-  !insertmacro ASHPAD_OPENWITH_ADD ".env"
-  !insertmacro ASHPAD_OPENWITH_ADD ".properties"
-  !insertmacro ASHPAD_OPENWITH_ADD ".editorconfig"
-  !insertmacro ASHPAD_OPENWITH_ADD ".gitignore"
-  !insertmacro ASHPAD_OPENWITH_ADD ".gitattributes"
-  !insertmacro ASHPAD_OPENWITH_ADD ".npmrc"
-  !insertmacro ASHPAD_OPENWITH_ADD ".yarnrc"
-  !insertmacro ASHPAD_OPENWITH_ADD ".babelrc"
-  !insertmacro ASHPAD_OPENWITH_ADD ".eslintrc"
-  !insertmacro ASHPAD_OPENWITH_ADD ".prettierrc"
-  !insertmacro ASHPAD_OPENWITH_ADD ".lock"
   !insertmacro ASHPAD_OPENWITH_ADD ".js"
-  !insertmacro ASHPAD_OPENWITH_ADD ".mjs"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cjs"
-  !insertmacro ASHPAD_OPENWITH_ADD ".jsx"
-  !insertmacro ASHPAD_OPENWITH_ADD ".ts"
-  !insertmacro ASHPAD_OPENWITH_ADD ".tsx"
-  !insertmacro ASHPAD_OPENWITH_ADD ".mts"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cts"
-  !insertmacro ASHPAD_OPENWITH_ADD ".html"
-  !insertmacro ASHPAD_OPENWITH_ADD ".htm"
-  !insertmacro ASHPAD_OPENWITH_ADD ".xhtml"
   !insertmacro ASHPAD_OPENWITH_ADD ".css"
-  !insertmacro ASHPAD_OPENWITH_ADD ".scss"
-  !insertmacro ASHPAD_OPENWITH_ADD ".sass"
-  !insertmacro ASHPAD_OPENWITH_ADD ".less"
-  !insertmacro ASHPAD_OPENWITH_ADD ".styl"
-  !insertmacro ASHPAD_OPENWITH_ADD ".vue"
-  !insertmacro ASHPAD_OPENWITH_ADD ".svelte"
-  !insertmacro ASHPAD_OPENWITH_ADD ".py"
-  !insertmacro ASHPAD_OPENWITH_ADD ".pyw"
-  !insertmacro ASHPAD_OPENWITH_ADD ".pyi"
-  !insertmacro ASHPAD_OPENWITH_ADD ".java"
-  !insertmacro ASHPAD_OPENWITH_ADD ".kt"
-  !insertmacro ASHPAD_OPENWITH_ADD ".kts"
-  !insertmacro ASHPAD_OPENWITH_ADD ".gradle"
-  !insertmacro ASHPAD_OPENWITH_ADD ".groovy"
-  !insertmacro ASHPAD_OPENWITH_ADD ".scala"
-  !insertmacro ASHPAD_OPENWITH_ADD ".c"
-  !insertmacro ASHPAD_OPENWITH_ADD ".h"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cpp"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cc"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cxx"
-  !insertmacro ASHPAD_OPENWITH_ADD ".hpp"
-  !insertmacro ASHPAD_OPENWITH_ADD ".hh"
-  !insertmacro ASHPAD_OPENWITH_ADD ".hxx"
-  !insertmacro ASHPAD_OPENWITH_ADD ".m"
-  !insertmacro ASHPAD_OPENWITH_ADD ".mm"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cs"
-  !insertmacro ASHPAD_OPENWITH_ADD ".csx"
-  !insertmacro ASHPAD_OPENWITH_ADD ".csproj"
-  !insertmacro ASHPAD_OPENWITH_ADD ".fsproj"
-  !insertmacro ASHPAD_OPENWITH_ADD ".vbproj"
-  !insertmacro ASHPAD_OPENWITH_ADD ".sln"
-  !insertmacro ASHPAD_OPENWITH_ADD ".fs"
-  !insertmacro ASHPAD_OPENWITH_ADD ".go"
-  !insertmacro ASHPAD_OPENWITH_ADD ".rs"
-  !insertmacro ASHPAD_OPENWITH_ADD ".rb"
-  !insertmacro ASHPAD_OPENWITH_ADD ".php"
-  !insertmacro ASHPAD_OPENWITH_ADD ".pl"
-  !insertmacro ASHPAD_OPENWITH_ADD ".pm"
-  !insertmacro ASHPAD_OPENWITH_ADD ".lua"
-  !insertmacro ASHPAD_OPENWITH_ADD ".r"
-  !insertmacro ASHPAD_OPENWITH_ADD ".dart"
-  !insertmacro ASHPAD_OPENWITH_ADD ".swift"
-  !insertmacro ASHPAD_OPENWITH_ADD ".sql"
-  !insertmacro ASHPAD_OPENWITH_ADD ".graphql"
-  !insertmacro ASHPAD_OPENWITH_ADD ".gql"
-  !insertmacro ASHPAD_OPENWITH_ADD ".proto"
-  !insertmacro ASHPAD_OPENWITH_ADD ".sh"
-  !insertmacro ASHPAD_OPENWITH_ADD ".bash"
-  !insertmacro ASHPAD_OPENWITH_ADD ".zsh"
-  !insertmacro ASHPAD_OPENWITH_ADD ".dockerfile"
-  !insertmacro ASHPAD_OPENWITH_ADD ".makefile"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cmake"
-  !insertmacro ASHPAD_OPENWITH_ADD ".jsp"
-  !insertmacro ASHPAD_OPENWITH_ADD ".jspx"
-  !insertmacro ASHPAD_OPENWITH_ADD ".asp"
-  !insertmacro ASHPAD_OPENWITH_ADD ".aspx"
-  !insertmacro ASHPAD_OPENWITH_ADD ".razor"
-  !insertmacro ASHPAD_OPENWITH_ADD ".cshtml"
-  !insertmacro ASHPAD_OPENWITH_ADD ".svg"
 
   ; Tell Explorer to refresh.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; Every type ashPad can offer in Settings > File types (keep in sync with OPEN_WITH_TYPES in ashpad.js).
   !insertmacro ASHPAD_OPENWITH_DEL ".txt"
   !insertmacro ASHPAD_OPENWITH_DEL ".text"
   !insertmacro ASHPAD_OPENWITH_DEL ".log"
@@ -249,6 +156,9 @@
   !insertmacro ASHPAD_OPENWITH_DEL ".cshtml"
   !insertmacro ASHPAD_OPENWITH_DEL ".svg"
   DeleteRegKey HKCU "Software\Classes\${ASHPAD_PROGID}"
+  DeleteRegValue HKCU "Software\RegisteredApplications" "ashPad"
+  DeleteRegKey HKCU "${ASHPAD_CAPS}"
+  DeleteRegKey /ifempty HKCU "Software\ashPad"
   DeleteRegKey HKCU "${ASHPAD_APPKEY}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend

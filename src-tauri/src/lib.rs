@@ -109,9 +109,38 @@ fn write_text_file(path: String, contents: String) -> Result<(), String> {
     fs::write(path, contents).map_err(|e| e.to_string())
 }
 
+// "Changed on disk?" check: last-modified time + size, or None if the file is gone.
+#[tauri::command]
+fn file_stamp(path: String) -> Option<String> {
+    let meta = fs::metadata(&path).ok()?;
+    if !meta.is_file() { return None; }
+    let ms = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    Some(format!("{}:{}", ms, meta.len()))
+}
+
 #[tauri::command]
 fn is_dir(path: String) -> bool {
     Path::new(&path).is_dir()
+}
+
+// settings.json / theme.json live in the app's config folder (%APPDATA%\com.ashishrai.ashpad).
+#[derive(Serialize)]
+struct ConfigFile { path: String, exists: bool }
+
+#[tauri::command]
+fn config_path(app: tauri::AppHandle, name: String) -> Result<ConfigFile, String> {
+    if name.is_empty() || name.contains('/') || name.contains('\\') || name.contains("..") {
+        return Err("Invalid config file name.".into());
+    }
+    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let p = dir.join(&name);
+    Ok(ConfigFile { exists: p.is_file(), path: p.to_string_lossy().to_string() })
 }
 
 // Explorer: read ONE folder level. Sub-folders are read only when expanded.
@@ -132,6 +161,7 @@ fn list_dir(path: String) -> Result<Vec<DirEntryInfo>, String> {
 }
 
 // ---------- Fonts installed on this PC (for Settings → Font) ----------
+
 #[derive(Serialize)]
 struct FontInfo { name: String, mono: bool }
 
@@ -212,6 +242,162 @@ fn reveal_in_explorer(path: String) -> Result<(), String> {
     }
 }
 
+// Opens a web link (About → GitHub) in the default browser. Only https links are accepted.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") || url.contains('"') || url.chars().any(char::is_whitespace) {
+        return Err("Only https links can be opened.".into());
+    }
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(&url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Only available on Windows.".into())
+    }
+}
+
+// ---------- "Open with" file types (Settings → File types) ----------
+// Adds or removes ashPad from a file type's "Open with" list (current user only), and lists
+// those types on ashPad's page in Settings > Default apps. Windows only lets the USER pick
+// the default app, so ashPad never sets it. Script/executable types are refused.
+const PROGID: &str = "ashPad.OpenWith";
+const CAPS: &str = r"Software\ashPad\Capabilities";
+const BLOCKED_TYPES: &[&str] = &[
+    ".exe", ".com", ".bat", ".cmd", ".ps1", ".psm1", ".psd1", ".vbs", ".vbe", ".jse", ".wsf", ".wsh",
+    ".reg", ".msi", ".msp", ".msc", ".lnk", ".url", ".scr", ".pif", ".cpl", ".hta", ".dll", ".sys",
+    ".appx", ".msix", ".application", ".gadget", ".inf", ".scf",
+];
+
+fn valid_type(ext: &str) -> bool {
+    let e = ext.to_ascii_lowercase();
+    e.len() >= 2 && e.len() <= 24 && e.starts_with('.')
+        && e[1..].chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '+')
+        && !BLOCKED_TYPES.contains(&e.as_str())
+}
+
+#[cfg(windows)]
+mod openwith {
+    use windows_sys::Win32::System::Registry::{
+        RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_ANY,
+    };
+    fn w(s: &str) -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() }
+    pub fn set(key: &str, name: &str, value: &str) -> Result<(), String> {
+        let (k, n, v) = (w(key), w(name), w(value));
+        let r = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, k.as_ptr(), n.as_ptr(), REG_SZ, v.as_ptr() as *const _, (v.len() * 2) as u32) };
+        if r == 0 { Ok(()) } else { Err(format!("Registry error {r} at {key}")) }
+    }
+    pub fn delete(key: &str, name: &str) -> Result<(), String> {
+        let (k, n) = (w(key), w(name));
+        let r = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, k.as_ptr(), n.as_ptr()) };
+        if r == 0 || r == 2 || r == 3 { Ok(()) } else { Err(format!("Registry error {r} at {key}")) } // 2/3 = already gone
+    }
+    pub fn exists(key: &str, name: &str) -> bool {
+        let (k, n) = (w(key), w(name));
+        unsafe { RegGetValueW(HKEY_CURRENT_USER, k.as_ptr(), n.as_ptr(), RRF_RT_ANY, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) == 0 }
+    }
+}
+
+// Which of these types currently list ashPad in "Open with".
+#[tauri::command]
+fn get_open_with(types: Vec<String>) -> Vec<String> {
+    #[cfg(windows)]
+    {
+        types.into_iter()
+            .filter(|t| valid_type(t) && openwith::exists(&format!(r"Software\Classes\{t}\OpenWithProgids"), PROGID))
+            .collect()
+    }
+    #[cfg(not(windows))]
+    { let _ = types; Vec::new() }
+}
+
+#[tauri::command]
+fn set_open_with(add: Vec<String>, remove: Vec<String>) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if add.iter().chain(remove.iter()).any(|t| !valid_type(t)) {
+            return Err("That file type can't be used.".into());
+        }
+        // Register ashPad itself (same keys as the installer), so this also works after a move.
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let exe_s = clean_path(&exe);
+        let file = exe.file_name().and_then(|n| n.to_str()).ok_or("Unknown app name")?.to_string();
+        let app = format!(r"Software\Classes\Applications\{file}");
+        let cmd = format!("\"{exe_s}\" \"%1\"");
+        let icon = format!("{exe_s},0");
+        if !add.is_empty() {
+            openwith::set(&app, "FriendlyAppName", "ashPad")?;
+            openwith::set(&format!(r"{app}\DefaultIcon"), "", &icon)?;
+            openwith::set(&format!(r"{app}\shell\open\command"), "", &cmd)?;
+            let pid = format!(r"Software\Classes\{PROGID}");
+            openwith::set(&pid, "", "ashPad document")?;
+            openwith::set(&pid, "FriendlyTypeName", "ashPad document")?;
+            openwith::set(&format!(r"{pid}\DefaultIcon"), "", &icon)?;
+            openwith::set(&format!(r"{pid}\shell\open\command"), "", &cmd)?;
+            // "Registered application": gives ashPad its own page in Settings > Default apps.
+            openwith::set(CAPS, "ApplicationName", "ashPad")?;
+            openwith::set(CAPS, "ApplicationDescription", "A fast, minimal code and text editor.")?;
+            openwith::set(CAPS, "ApplicationIcon", &icon)?;
+            openwith::set(r"Software\RegisteredApplications", "ashPad", CAPS)?;
+        }
+        for t in &add {
+            openwith::set(&format!(r"Software\Classes\{t}\OpenWithProgids"), PROGID, "")?;
+            openwith::set(&format!(r"{app}\SupportedTypes"), t, "")?;
+            openwith::set(&format!(r"{CAPS}\FileAssociations"), t, PROGID)?;
+        }
+        for t in &remove {
+            openwith::delete(&format!(r"Software\Classes\{t}\OpenWithProgids"), PROGID)?;
+            openwith::delete(&format!(r"{app}\SupportedTypes"), t)?;
+            openwith::delete(&format!(r"{CAPS}\FileAssociations"), t)?;
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    { let _ = (add, remove); Err("Only available on Windows.".into()) }
+}
+
+// Opens ashPad's page in Settings > Default apps, where the user picks which types ashPad opens.
+#[tauri::command]
+fn open_default_apps() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg("ms-settings:defaultapps?registeredAppUser=ashPad")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    { Err("Only available on Windows.".into()) }
+}
+
+// ---------- Window look (Windows 11) ----------
+// The window has no native frame. Ask Windows for its standard rounded corners
+// (the roundest it allows) and remove the 1px coloured border it draws around them.
+// Windows 10 ignores both requests; maximized windows are square, as usual.
+#[cfg(windows)]
+fn style_window(window: &tauri::WebviewWindow) {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    };
+    let Ok(h) = window.hwnd() else { return };
+    let hwnd = h.0 as _;
+    let corners: i32 = DWMWCP_ROUND as i32;
+    let no_border: u32 = 0xFFFF_FFFE; // DWMWA_COLOR_NONE
+    unsafe {
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &corners as *const i32 as *const _, 4);
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR as u32, &no_border as *const u32 as *const _, 4);
+    }
+}
+
+#[cfg(not(windows))]
+fn style_window(_window: &tauri::WebviewWindow) {}
+
 // Window placement rules:
 // - First launch: 80% of the screen, centred.
 // - Later launches: the saved size/position, but never bigger than the screen
@@ -219,7 +405,6 @@ fn reveal_in_explorer(path: String) -> Result<(), String> {
 // - A saved maximized state is left alone.
 fn place_main_window(window: &tauri::WebviewWindow, first_launch: bool) {
     if !first_launch && window.is_maximized().unwrap_or(false) { return; }
-
     // If the saved position is on a monitor that no longer exists, use the primary one.
     let on_screen_monitor = window.current_monitor().ok().flatten();
     let off_screen = on_screen_monitor.is_none();
@@ -230,13 +415,11 @@ fn place_main_window(window: &tauri::WebviewWindow, first_launch: bool) {
     let screen = *monitor.size();
     let origin = *monitor.position();
     if screen.width == 0 || screen.height == 0 { return; }
-
     let center = |w: u32, h: u32| {
         let x = origin.x + (screen.width.saturating_sub(w) / 2) as i32;
         let y = origin.y + (screen.height.saturating_sub(h) / 2) as i32;
         PhysicalPosition::new(x, y)
     };
-
     if first_launch {
         let _ = window.unmaximize();
         let w = screen.width * 80 / 100;
@@ -245,7 +428,6 @@ fn place_main_window(window: &tauri::WebviewWindow, first_launch: bool) {
         let _ = window.set_position(center(w, h));
         return;
     }
-
     let size = match window.outer_size() { Ok(s) => s, Err(_) => return };
     // Leave room for the taskbar.
     let max_w = screen.width;
@@ -253,14 +435,12 @@ fn place_main_window(window: &tauri::WebviewWindow, first_launch: bool) {
     let too_big = size.width > max_w || size.height > max_h;
     let w = size.width.min(max_w);
     let h = size.height.min(max_h);
-
     // The title bar (top 40px) must be reachable, or the window can't be dragged or closed.
     let pos = window.outer_position().unwrap_or(origin);
     let title_hidden = pos.y < origin.y
         || pos.y > origin.y + screen.height as i32 - 80
         || pos.x + (w as i32) < origin.x + 120
         || pos.x > origin.x + screen.width as i32 - 120;
-
     if too_big { let _ = window.set_size(PhysicalSize::new(w, h)); }
     if too_big || off_screen || title_hidden { let _ = window.set_position(center(w, h)); }
 }
@@ -275,7 +455,6 @@ fn has_saved_window_state(app: &tauri::App) -> bool {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let startup_paths = launch_paths_from_args(std::env::args(), None);
-
     tauri::Builder::default()
         // Keep single-instance first so a second launch hands its files to this window.
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
@@ -303,6 +482,7 @@ pub fn run() {
         .setup(|app| {
             let first_launch = !has_saved_window_state(app);
             if let Some(window) = app.get_webview_window("main") {
+                style_window(&window);
                 place_main_window(&window, first_launch);
                 let _ = window.show();
                 let _ = window.set_focus();
@@ -323,7 +503,13 @@ pub fn run() {
             rename_path,
             trash_path,
             reveal_in_explorer,
-            list_fonts
+            list_fonts,
+            config_path,
+            open_url,
+            file_stamp,
+            get_open_with,
+            set_open_with,
+            open_default_apps
         ])
         .run(tauri::generate_context!())
         .expect("error while running ashPad");

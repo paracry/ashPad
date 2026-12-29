@@ -7,9 +7,9 @@
   const PREFS_KEY = 'ashpadPrefs';
   const SESSION_KEY = 'ashpadSession';
   const UI_KEY = 'ashpadUI';
+  const CUSTOM_KEY = 'ashpadCustomTheme';   // last good theme.json (fast start)
+  const PENDING_KEY = 'ashpadSettingsPending'; // a settings change not yet written to settings.json
   const MAX_SESSION_CHARS = 4000000;
-  const OLD_KEYS = ['ashCfg', 'ashSession', 'ashBootTheme', 'ashUserThemes', 'ashClosedTabsV1', 'ashRecentV1',
-    'ashScratchpad', 'ashTerminalHeight', 'ashStatusBarCoreInfoV1', 'ashBreadcrumbsDefaultOffV2'];
 
   function readJSON(key, fallback) {
     try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return v ?? fallback; }
@@ -17,18 +17,21 @@
   }
 
   const DEFAULTS = {
-    theme: 'monokai', lastDark: 'monokai', lastLight: 'monokai-light',
+    theme: 'dark',
     font: 14, tabSize: 4,
     suggest: true, paramHints: true, hover: true, diagnostics: true, autoClose: true, formatPaste: false,
     mini: true, sticky: true, lineNumbers: true, wrap: false, folding: true,
     bracketColors: true, indentGuides: true, whitespace: false,
-    black: false,
-    fontFamily: '',
+    black: false, blackColor: '',
+    fontFamily: '', lineHeight: 1.5, ligatures: true, insertSpaces: true, rulers: [],
+    lineHighlight: 'line', cursorStyle: 'line', cursorBlinking: 'smooth', smoothCaret: true,
+    smoothScrolling: true, scrollBeyondLastLine: false, animations: true, editorExtra: {},
     explorer: false, explorerWidth: 240
   };
   const prefs = Object.assign({}, DEFAULTS, readJSON(PREFS_KEY, {}));
-  if (prefs.theme === 'dark') prefs.theme = 'monokai';        // values from the first lean build
-  if (prefs.theme === 'light') prefs.theme = 'monokai-light';
+  if (prefs.theme === 'monokai-light') prefs.theme = 'light';    // renamed built-in themes
+  if (!['dark', 'light', 'custom'].includes(prefs.theme)) prefs.theme = 'dark';
+  delete prefs.lastDark; delete prefs.lastLight;
   const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
 
   // ---------- Tauri bridge (only used in the desktop build) ----------
@@ -51,42 +54,194 @@
   function fail(msg, err) { console.error('[ashPad]', msg, err); toast(msg); }
 
   // ---------- Themes ----------
-  // ui: app chrome colours. t: syntax colours. e: editor colours.
-  const THEMES = {
-    'monokai': { name: 'Monokai', dark: true,
-      ui: { editor: '#272822', bar: '#1e1f1a', status: '#1a1a16', side: '#22231e', fg: '#f8f8f2', muted: '#90908a', line: '#3c3d38', hover: '#34352f', accent: '#a6e22e', menu: '#393a35', dirty: '#e6db74' },
-      t: { comment: '88846f', keyword: 'f92672', string: 'e6db74', number: 'ae81ff', type: '66d9ef', fn: 'a6e22e', tag: 'f92672', attr: 'a6e22e', fg: 'f8f8f2' },
-      e: { sel: '#49483e', lineHL: '#2f302a', lineNo: '#75715e', cursor: '#f8f8f0' } },
-    'monokai-light': { name: 'Monokai Light', dark: false,
-      ui: { editor: '#faf8f2', bar: '#eceae5', status: '#e4e1da', side: '#f3f1eb', fg: '#2d2a26', muted: '#6f6a60', line: '#d6d3cc', hover: '#e0ddd5', accent: '#d33682', menu: '#ffffff', dirty: '#b78659' },
-      t: { comment: '8a8576', keyword: 'cd347e', string: '6a7900', number: '676bba', type: '2177b5', fn: '217f78', tag: 'cd347e', attr: '217f78', fg: '2d2a26' },
-      e: { sel: '#d8ecff', lineHL: '#f0ece3', lineNo: '#8b8578', cursor: '#d33682' } },
-    'dracula': { name: 'Dracula', dark: true,
-      ui: { editor: '#282a36', bar: '#21222c', status: '#191a21', side: '#21222c', fg: '#f8f8f2', muted: '#8a8fa8', line: '#44475a', hover: '#343746', accent: '#bd93f9', menu: '#343746', dirty: '#f1fa8c' },
-      t: { comment: '6272a4', keyword: 'ff79c6', string: 'f1fa8c', number: 'bd93f9', type: '8be9fd', fn: '50fa7b', tag: 'ff79c6', attr: '50fa7b', fg: 'f8f8f2' },
-      e: { sel: '#44475a', lineHL: '#2f3140', lineNo: '#6272a4', cursor: '#f8f8f2' } },
-    'one-dark': { name: 'One Dark', dark: true,
-      ui: { editor: '#282c34', bar: '#21252b', status: '#1e2227', side: '#21252b', fg: '#abb2bf', muted: '#7f848e', line: '#3a3f4b', hover: '#2c313a', accent: '#61afef', menu: '#2c313a', dirty: '#e5c07b' },
-      t: { comment: '7f848e', keyword: 'c678dd', string: '98c379', number: 'd19a66', type: 'e5c07b', fn: '61afef', tag: 'e06c75', attr: 'd19a66', fg: 'abb2bf' },
-      e: { sel: '#3e4451', lineHL: '#2c313c', lineNo: '#636d83', cursor: '#528bff' } },
-    'nord': { name: 'Nord', dark: true,
-      ui: { editor: '#2e3440', bar: '#272c36', status: '#242933', side: '#2a303b', fg: '#d8dee9', muted: '#8a93a5', line: '#3b4252', hover: '#3b4252', accent: '#88c0d0', menu: '#3b4252', dirty: '#ebcb8b' },
-      t: { comment: '616e88', keyword: '81a1c1', string: 'a3be8c', number: 'b48ead', type: '8fbcbb', fn: '88c0d0', tag: '81a1c1', attr: '8fbcbb', fg: 'd8dee9' },
-      e: { sel: '#434c5e', lineHL: '#3b4252', lineNo: '#4c566a', cursor: '#d8dee9' } },
-    'solarized-dark': { name: 'Solarized Dark', dark: true,
-      ui: { editor: '#002b36', bar: '#00232c', status: '#001e26', side: '#00252f', fg: '#93a1a1', muted: '#657b83', line: '#0d3b47', hover: '#073642', accent: '#268bd2', menu: '#073642', dirty: '#b58900' },
-      t: { comment: '586e75', keyword: '859900', string: '2aa198', number: 'd33682', type: 'b58900', fn: '268bd2', tag: '268bd2', attr: '93a1a1', fg: '93a1a1' },
-      e: { sel: '#274642', lineHL: '#073642', lineNo: '#586e75', cursor: '#d30102' } },
-    'solarized-light': { name: 'Solarized Light', dark: false,
-      ui: { editor: '#fdf6e3', bar: '#eee8d5', status: '#e8e1cc', side: '#f5efdc', fg: '#586e75', muted: '#839496', line: '#ddd6c1', hover: '#e6dfca', accent: '#268bd2', menu: '#fdf6e3', dirty: '#b58900' },
-      t: { comment: '93a1a1', keyword: '859900', string: '2aa198', number: 'd33682', type: 'b58900', fn: '268bd2', tag: '268bd2', attr: '657b83', fg: '586e75' },
-      e: { sel: '#e3dcc6', lineHL: '#f5efdc', lineNo: '#93a1a1', cursor: '#657b83' } },
-    'github-light': { name: 'GitHub Light', dark: false,
-      ui: { editor: '#ffffff', bar: '#f6f8fa', status: '#f0f2f4', side: '#f6f8fa', fg: '#24292f', muted: '#57606a', line: '#d0d7de', hover: '#eaeef2', accent: '#0969da', menu: '#ffffff', dirty: '#bf8700' },
-      t: { comment: '6e7781', keyword: 'cf222e', string: '0a3069', number: '0550ae', type: '953800', fn: '8250df', tag: '116329', attr: '0550ae', fg: '24292f' },
-      e: { sel: '#b6e3ff', lineHL: '#f6f8fa', lineNo: '#8c959f', cursor: '#0969da' } }
+  // Same shape as theme.json: ui (app colours), editor (editor colours), syntax (code colours).
+  // Anything a theme leaves out is worked out from the colours it does set.
+  // Built-in themes: ashPad Dark on a near-black editor (slightly lighter frame), and ashPad Light.
+  const BUILTIN = {
+    'dark': { name: 'ashPad Dark', dark: true,
+      ui: { frame: '#1e1f1b', frameHover: '#2a2b26', editor: '#161714', text: '#f8f8f2', mutedText: '#8f908a',
+        accent: '#a6e22e', border: '#2e2f29', menu: '#24251f', hover: '#34352e' },
+      editor: { foreground: '#f8f8f2', selection: '#3d3e34', inactiveSelection: '#3d3e3499', lineHighlight: '#1e1f1b',
+        lineNumber: '#57584f', activeLineNumber: '#c9c9c2', cursor: '#f8f8f0', indentGuide: '#2a2b25', activeIndentGuide: '#4b4c43',
+        whitespace: '#3b3c35', ruler: '#2a2b25', findMatch: '#e6db7466', findMatchHighlight: '#e6db7433',
+        wordHighlight: '#f8f8f214', bracketMatch: '#a6e22e33', scrollbar: '#8f908a4d', widget: '#1e1f1b', widgetBorder: '#2e2f29' },
+      syntax: { text: '#f8f8f2', comment: '#75715e', keyword: '#f92672', operator: '#f92672', string: '#e6db74', regexp: '#e6db74',
+        number: '#ae81ff', constant: '#ae81ff', type: { color: '#66d9ef', style: 'italic' }, function: '#a6e22e', variable: '#f8f8f2',
+        tag: '#f92672', attribute: '#a6e22e', attributeValue: '#e6db74', key: '#66d9ef', delimiter: '#f8f8f2' } },
+    'light': { name: 'ashPad Light', dark: false,
+      ui: { frame: '#efefea', frameHover: '#e3e3dc', editor: '#fafaf7', text: '#272822', mutedText: '#75756d',
+        accent: '#5c8a00', border: '#dcdcd3', menu: '#ffffff', hover: '#ebebe4' },
+      editor: { foreground: '#272822', selection: '#dfe6cc', inactiveSelection: '#dfe6cc99', lineHighlight: '#f1f1ec',
+        lineNumber: '#b0b0a6', activeLineNumber: '#4a4a44', cursor: '#272822', indentGuide: '#e6e6df', activeIndentGuide: '#c4c4ba',
+        whitespace: '#d0d0c6', ruler: '#e6e6df', findMatch: '#f4bf7566', findMatchHighlight: '#f4bf7533',
+        wordHighlight: '#27282214', bracketMatch: '#5c8a0026', scrollbar: '#75756d4d', widget: '#ffffff', widgetBorder: '#dcdcd3' },
+      syntax: { text: '#272822', comment: '#9a9a8c', keyword: '#d6195f', operator: '#d6195f', string: '#a67c00', regexp: '#a67c00',
+        number: '#7a4bd0', constant: '#7a4bd0', type: { color: '#0e87a3', style: 'italic' }, function: '#5c8a00', variable: '#272822',
+        tag: '#d6195f', attribute: '#5c8a00', attributeValue: '#a67c00', key: '#0e87a3', delimiter: '#4a4a44' } }
   };
-  const themeOf = id => THEMES[id] || THEMES.monokai;
+  // theme.json "extends": start from a built-in theme, or "none" to work everything out from your own colours.
+  const EXTENDS = [...Object.keys(BUILTIN), 'none'];
+
+  // What each theme.json key does (also shown as hover help when editing theme.json).
+  const UI_DOC = {
+    frame: 'Window frame: title bar, tabs, Explorer and status bar.',
+    frameHover: 'Hover on frame items: tabs, title-bar buttons, Explorer rows.',
+    editor: 'Editor background (and the open tab).',
+    blackBackground: 'Editor background when "blackBackground" is on in settings.json.',
+    text: 'Main text.',
+    mutedText: 'Secondary text: other tabs, hints, status bar.',
+    accent: 'Open tab name and icon, focus rings, links, checkboxes.',
+    unsavedLine: 'Line on top of tabs with unsaved changes.',
+    border: 'Borders and separators.',
+    menu: 'Menus, Settings, dialogs, tooltips and editor pop-ups.',
+    hover: 'Hover and selection inside menus and lists.',
+    closeHover: 'Window close button hover.'
+  };
+  const EDITOR_DOC = {
+    foreground: 'Default text colour in the editor.',
+    selection: 'Selected text background.',
+    inactiveSelection: 'Selection background when the editor is not focused.',
+    lineHighlight: 'Current line background.',
+    lineNumber: 'Line numbers.',
+    activeLineNumber: 'Current line number.',
+    cursor: 'Cursor.',
+    indentGuide: 'Indent guide lines.',
+    activeIndentGuide: 'Indent guide of the current block.',
+    whitespace: 'Visible spaces and tabs.',
+    ruler: 'Ruler lines (settings.json "rulers").',
+    findMatch: 'Current find match.',
+    findMatchHighlight: 'Other find matches.',
+    wordHighlight: 'Other copies of the word under the cursor.',
+    bracketMatch: 'Matching bracket background.',
+    scrollbar: 'Scrollbar thumb.',
+    widget: 'Editor pop-ups: suggestions, hover, find box.',
+    widgetBorder: 'Border of editor pop-ups.'
+  };
+  const SYNTAX_DOC = {
+    text: 'Plain code text.', comment: 'Comments.', keyword: 'Keywords (if, return, class…).', operator: 'Operators.',
+    string: 'Strings.', regexp: 'Regular expressions.', number: 'Numbers.', constant: 'Constants.',
+    type: 'Types and classes.', function: 'Functions and built-ins.', variable: 'Variables and names.',
+    tag: 'HTML/XML tags.', attribute: 'HTML/XML attribute names.', attributeValue: 'HTML/XML attribute values.',
+    key: 'JSON keys.', delimiter: 'Brackets, commas and other punctuation.'
+  };
+  const SYNTAX_TOKENS = {
+    text: [''], comment: ['comment'], keyword: ['keyword'], operator: ['operator'], string: ['string'], regexp: ['regexp'],
+    number: ['number'], constant: ['constant'], type: ['type', 'type.identifier'], function: ['predefined', 'function'],
+    variable: ['variable', 'identifier'], tag: ['tag', 'metatag'], attribute: ['attribute.name'], attributeValue: ['attribute.value'],
+    key: ['string.key.json'], delimiter: ['delimiter']
+  };
+
+  // Colour helpers. Colours are #rgb, #rgba, #rrggbb or #rrggbbaa.
+  const HEX_PATTERN = '^#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$';
+  const HEX_RE = new RegExp(HEX_PATTERN);
+  function hex(v) {
+    if (typeof v !== 'string' || !HEX_RE.test(v.trim())) return null;
+    let h = v.trim().slice(1).toLowerCase();
+    if (h.length <= 4) h = [...h].map(c => c + c).join('');
+    return '#' + h;
+  }
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, pct) => {
+    const x = rgb(a), y = rgb(b);
+    return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * pct / 100).toString(16).padStart(2, '0')).join('');
+  };
+  const alpha = (h, a) => h.slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, '0');
+
+  // raw theme (+ optional built-in to start from) -> a complete theme. Bad values go into warn.
+  function resolveTheme(raw, base = null, warn = []) {
+    raw = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const dark = typeof raw.dark === 'boolean' ? raw.dark : (base ? base.dark : true);
+    const th = { name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : (base ? base.name + ' (custom)' : 'Custom'),
+      dark, ui: {}, editor: {}, syntax: {}, monacoColors: {}, tokenRules: [] };
+    const section = (sec, doc, read) => {
+      const own = raw[sec] && typeof raw[sec] === 'object' ? raw[sec] : {};
+      for (const k of Object.keys(own)) if (!(k in doc)) warn.push(sec + '.' + k);
+      for (const k of Object.keys(doc)) {
+        let v = own[k] == null ? null : read(own[k], k);
+        if (own[k] != null && !v) warn.push(sec + '.' + k);
+        if (!v && base?.[sec]?.[k] != null) v = read(base[sec][k], k);
+        th[sec][k] = v || null;
+      }
+    };
+    const syn = (v, k) => {
+      const plain = k === 'comment' ? 'italic' : '';
+      if (typeof v === 'string') { const c = hex(v); return c && { color: c, style: plain }; }
+      if (v && typeof v === 'object' && hex(v.color)) {
+        const style = typeof v.style === 'string'
+          ? v.style.split(/\s+/).filter(s => /^(italic|bold|underline|strikethrough)$/.test(s)).join(' ') : plain;
+        return { color: hex(v.color), style };
+      }
+      return null;
+    };
+    section('ui', UI_DOC, hex);
+    section('editor', EDITOR_DOC, hex);
+    section('syntax', SYNTAX_DOC, syn);
+    // Fill the gaps from the colours that are set.
+    const u = th.ui, e = th.editor, s = th.syntax;
+    u.editor ||= dark ? '#1e1e1e' : '#ffffff';
+    u.text ||= dark ? '#d4d4d4' : '#1f1f1f';
+    u.accent ||= dark ? '#3794ff' : '#005fb8';
+    u.mutedText ||= mix(u.text, u.editor, 40);
+    u.frame ||= mix(u.editor, u.text, 6);
+    u.frameHover ||= mix(u.editor, u.text, 13);
+    u.blackBackground ||= '#000000';
+    u.unsavedLine ||= u.accent;
+    u.border ||= mix(u.editor, u.text, 15);
+    u.menu ||= dark ? mix(u.editor, u.text, 10) : mix(u.editor, '#ffffff', 70);
+    u.hover ||= mix(u.menu, u.text, 12);
+    u.closeHover ||= '#e81123';
+    const c = (color, style = '') => ({ color, style });
+    s.text ||= c(u.text);
+    s.comment ||= c(u.mutedText, 'italic');
+    s.keyword ||= c(u.accent); s.function ||= c(u.accent);
+    for (const k of ['string', 'number', 'type', 'tag', 'attribute', 'variable', 'delimiter']) s[k] ||= c(s.text.color);
+    s.operator ||= s.keyword; s.regexp ||= s.string; s.constant ||= s.number;
+    s.attributeValue ||= s.string; s.key ||= s.string;
+    e.foreground ||= s.text.color;
+    e.selection ||= mix(u.editor, u.accent, 28);
+    e.inactiveSelection ||= alpha(e.selection, .6);
+    e.lineHighlight ||= mix(u.editor, u.text, 5);
+    e.lineNumber ||= u.mutedText;
+    e.activeLineNumber ||= u.text;
+    e.cursor ||= u.text;
+    e.indentGuide ||= u.border;
+    e.activeIndentGuide ||= e.lineNumber;
+    e.whitespace ||= mix(u.editor, u.mutedText, 45);
+    e.ruler ||= u.border;
+    e.findMatch ||= alpha(u.accent, .4);
+    e.findMatchHighlight ||= alpha(u.accent, .2);
+    e.wordHighlight ||= alpha(u.text, .08);
+    e.bracketMatch ||= alpha(u.accent, .2);
+    e.scrollbar ||= alpha(u.mutedText, .3);
+    e.widget ||= u.menu;
+    e.widgetBorder ||= u.border;
+    // Raw Monaco extras.
+    const mc = raw.monacoColors;
+    if (mc != null) {
+      if (typeof mc === 'object' && !Array.isArray(mc)) {
+        for (const [k, v] of Object.entries(mc)) { const h = hex(v); if (h) th.monacoColors[k] = h; else warn.push('monacoColors.' + k); }
+      } else warn.push('monacoColors');
+    }
+    const tr = raw.tokenRules;
+    if (tr != null) {
+      if (Array.isArray(tr)) {
+        tr.forEach((r, i) => {
+          if (!r || typeof r.token !== 'string') { warn.push(`tokenRules[${i}]`); return; }
+          const rule = { token: r.token };
+          for (const k of ['foreground', 'background']) if (r[k] != null) { const h = hex(r[k]); if (h) rule[k] = h; else warn.push(`tokenRules[${i}].${k}`); }
+          if (typeof r.fontStyle === 'string') rule.fontStyle = r.fontStyle;
+          th.tokenRules.push(rule);
+        });
+      } else warn.push('tokenRules');
+    }
+    return th;
+  }
+
+  const RESOLVED = Object.fromEntries(Object.entries(BUILTIN).map(([id, raw]) => [id, resolveTheme(raw)]));
+  // theme.json, once loaded (cached so the app starts in the right colours).
+  let customTheme = (() => { const c = readJSON(CUSTOM_KEY, null); return c?.ui?.editor && c?.syntax?.text ? c : null; })();
+  const validTheme = id => !!RESOLVED[id] || (id === 'custom' && !!customTheme);
+  const themeOf = id => (id === 'custom' && customTheme) || RESOLVED[id] || RESOLVED.dark;
 
   // ---------- Icons (inline SVG, no icon font) ----------
   const CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
@@ -126,18 +281,7 @@
     return iconCache.get(c);
   }
 
-  // ---------- Window title: centred on the whole window, never under the buttons ----------
-  function layoutTitle() {
-    const bar = $('titlebar'), title = $('winTitle');
-    if (!bar || !title) return;
-    const r = bar.getBoundingClientRect();
-    const center = r.left + r.width / 2;
-    const leftEdge = $('explorerBtn').getBoundingClientRect().right;
-    const rightEdge = $('themeBtn').getBoundingClientRect().left;
-    const half = Math.min(center - leftEdge, rightEdge - center) - 8;
-    title.style.maxWidth = Math.max(0, half * 2) + 'px';
-    title.style.visibility = half < 24 ? 'hidden' : '';
-  }
+
 
   // ---------- Drag tabs to reorder ----------
   function wireTabDrag() {
@@ -189,75 +333,82 @@
     });
   }
 
-  // Pitch-black overlay: works on any dark theme, keeps its syntax colours.
-  const BLACK_UI = { editor: '#000000', bar: '#0a0a0a', status: '#050505', side: '#070707', line: '#262626', hover: '#1a1a1a', menu: '#161616' };
-  const BLACK_E = { lineHL: '#0e0e0e' };
+  // Black editor background: only the editor (and the open tab) turn black; the frame keeps the theme.
   const useBlack = () => !!prefs.black && themeOf(prefs.theme).dark;
-  const monacoThemeName = () => 'ash-' + (THEMES[prefs.theme] ? prefs.theme : 'monokai') + (useBlack() ? '-black' : '');
+  const blackColor = () => hex(prefs.blackColor) || themeOf(prefs.theme).ui.blackBackground;
 
-  function defineThemes() {
-    const variants = [];
-    for (const [id, th] of Object.entries(THEMES)) {
-      variants.push([id, th, th.ui, th.e]);
-      if (th.dark) variants.push([id + '-black', th, { ...th.ui, ...BLACK_UI }, { ...th.e, ...BLACK_E }]);
+  function monacoTheme(th, black) {
+    const u = th.ui, e = th.editor, s = th.syntax;
+    const bg = black ? blackColor() : u.editor;
+    const lineHL = black ? mix(bg, u.text, 6) : e.lineHighlight;
+    const rules = [];
+    for (const [k, tokens] of Object.entries(SYNTAX_TOKENS)) {
+      const v = s[k];
+      if (v) for (const token of tokens) rules.push({ token, foreground: v.color.slice(1, 7), fontStyle: v.style || '' });
     }
-    for (const [id, th, u, e] of variants) {
-      const t = th.t;
-      monaco.editor.defineTheme('ash-' + id, {
-        base: th.dark ? 'vs-dark' : 'vs', inherit: true,
-        rules: [
-          { token: '', foreground: t.fg },
-          { token: 'comment', foreground: t.comment, fontStyle: 'italic' },
-          { token: 'keyword', foreground: t.keyword },
-          { token: 'operator', foreground: t.keyword },
-          { token: 'string', foreground: t.string },
-          { token: 'regexp', foreground: t.string },
-          { token: 'number', foreground: t.number },
-          { token: 'constant', foreground: t.number },
-          { token: 'type', foreground: t.type },
-          { token: 'type.identifier', foreground: t.type },
-          { token: 'predefined', foreground: t.fn },
-          { token: 'function', foreground: t.fn },
-          { token: 'tag', foreground: t.tag },
-          { token: 'metatag', foreground: t.tag },
-          { token: 'attribute.name', foreground: t.attr },
-          { token: 'attribute.value', foreground: t.string },
-          { token: 'variable', foreground: t.fg },
-          { token: 'delimiter', foreground: t.fg }
-        ],
-        colors: {
-          'editor.background': u.editor, 'editor.foreground': u.fg,
-          'editor.lineHighlightBackground': e.lineHL, 'editor.selectionBackground': e.sel,
-          'editorCursor.foreground': e.cursor, 'editorLineNumber.foreground': e.lineNo,
-          'editorLineNumber.activeForeground': u.fg,
-          'editorIndentGuide.background1': u.line, 'editorIndentGuide.activeBackground1': e.lineNo,
-          'editorStickyScroll.background': u.editor, 'editorStickyScrollHover.background': e.lineHL,
-          'editorWidget.background': u.menu, 'editorWidget.border': u.line,
-          'editorSuggestWidget.background': u.menu, 'editorSuggestWidget.border': u.line,
-          'editorSuggestWidget.selectedBackground': u.hover, 'editorHoverWidget.background': u.menu,
-          'editorHoverWidget.border': u.line, 'input.background': u.editor, 'focusBorder': u.accent,
-          'list.hoverBackground': u.hover, 'list.activeSelectionBackground': u.hover,
-          'list.highlightForeground': u.accent, 'minimap.background': u.editor,
-          'menu.background': u.menu, 'menu.selectionBackground': u.hover
-        }
-      });
+    for (const r of th.tokenRules) {
+      const rule = { token: r.token };
+      if (r.foreground) rule.foreground = r.foreground.slice(1, 7);
+      if (r.background) rule.background = r.background.slice(1, 7);
+      if (r.fontStyle != null) rule.fontStyle = r.fontStyle;
+      rules.push(rule);
     }
+    const sb = e.scrollbar.slice(0, 7);
+    const colors = {
+      'editor.background': bg, 'editor.foreground': e.foreground,
+      'editorGutter.background': bg, 'minimap.background': bg,
+      'editorStickyScroll.background': bg, 'editorStickyScrollHover.background': lineHL,
+      'editor.lineHighlightBackground': lineHL, 'editor.lineHighlightBorder': '#00000000',
+      'editor.selectionBackground': e.selection, 'editor.inactiveSelectionBackground': e.inactiveSelection,
+      'editorCursor.foreground': e.cursor,
+      'editorLineNumber.foreground': e.lineNumber, 'editorLineNumber.activeForeground': e.activeLineNumber,
+      'editorIndentGuide.background': e.indentGuide, 'editorIndentGuide.background1': e.indentGuide,
+      'editorIndentGuide.activeBackground': e.activeIndentGuide, 'editorIndentGuide.activeBackground1': e.activeIndentGuide,
+      'editorWhitespace.foreground': e.whitespace, 'editorRuler.foreground': e.ruler,
+      'editor.findMatchBackground': e.findMatch, 'editor.findMatchHighlightBackground': e.findMatchHighlight,
+      'editor.wordHighlightBackground': e.wordHighlight, 'editor.wordHighlightStrongBackground': e.wordHighlight,
+      'editorBracketMatch.background': e.bracketMatch, 'editorBracketMatch.border': '#00000000',
+      'scrollbarSlider.background': e.scrollbar, 'scrollbarSlider.hoverBackground': alpha(sb, .5), 'scrollbarSlider.activeBackground': alpha(sb, .65),
+      'editorWidget.background': e.widget, 'editorWidget.border': e.widgetBorder, 'editorWidget.foreground': u.text,
+      'editorSuggestWidget.background': e.widget, 'editorSuggestWidget.border': e.widgetBorder,
+      'editorSuggestWidget.foreground': u.text, 'editorSuggestWidget.selectedBackground': u.hover,
+      'editorSuggestWidget.highlightForeground': u.accent,
+      'editorHoverWidget.background': e.widget, 'editorHoverWidget.border': e.widgetBorder,
+      'input.background': u.editor, 'input.border': u.border, 'input.foreground': u.text, 'focusBorder': u.accent,
+      'list.hoverBackground': u.hover, 'list.focusBackground': u.hover,
+      'list.activeSelectionBackground': u.hover, 'list.activeSelectionForeground': u.text,
+      'list.highlightForeground': u.accent,
+      'menu.background': u.menu, 'menu.foreground': u.text, 'menu.selectionBackground': u.hover,
+      'menu.selectionForeground': u.text, 'menu.separatorBackground': u.border,
+      ...th.monacoColors
+    };
+    return { base: th.dark ? 'vs-dark' : 'vs', inherit: true, rules, colors };
   }
 
+  // Monaco only repaints when the theme name changes, so alternate between two names.
+  let monacoKey = '', monacoName = '', monacoFlip = 0;
+  function currentMonacoTheme() {
+    let data = monacoTheme(themeOf(prefs.theme), useBlack());
+    const key = JSON.stringify(data);
+    if (key === monacoKey) return monacoName;
+    const name = 'ash-theme-' + (monacoFlip ^= 1);
+    try { monaco.editor.defineTheme(name, data); }
+    catch (err) { fail('Theme error: ' + errText(err), err); data = monacoTheme(RESOLVED.dark, false); monaco.editor.defineTheme(name, data); }
+    monacoKey = key; monacoName = name;
+    return name;
+  }
+
+  const UI_VARS = { frame: '--frame', frameHover: '--frame-hover', editor: '--editor', text: '--fg', mutedText: '--muted',
+    accent: '--accent', border: '--line', hover: '--hover', menu: '--menu', unsavedLine: '--dirty', closeHover: '--close-hover' };
   function applyThemeUI() {
     const th = themeOf(prefs.theme), vars = {};
-    const ui = useBlack() ? { ...th.ui, ...BLACK_UI } : th.ui;
-    for (const [k, v] of Object.entries(ui)) vars['--' + k] = v;
+    for (const [k, v] of Object.entries(UI_VARS)) vars[v] = th.ui[k];
+    if (useBlack()) vars['--editor'] = blackColor();
     vars['color-scheme'] = th.dark ? 'dark' : 'light';
     const root = document.documentElement.style;
     for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
+    document.body.classList.toggle('no-anim', !prefs.animations);
     try { localStorage.setItem(UI_KEY, JSON.stringify(vars)); } catch {}
-  }
-
-  function toggleLightDark() {
-    const th = themeOf(prefs.theme);
-    const next = th.dark ? prefs.lastLight : prefs.lastDark;
-    setPref('theme', THEMES[next] ? next : (th.dark ? 'monokai-light' : 'monokai'));
   }
 
   // ---------- Language detection (from Monaco's own registry) ----------
@@ -305,7 +456,15 @@
     return {
       fontFamily: fontStack(),
       fontSize: prefs.font,
-      lineHeight: Math.round(prefs.font * 1.5),
+      lineHeight: Math.round(prefs.font * prefs.lineHeight),
+      fontLigatures: !!prefs.ligatures,
+      rulers: prefs.rulers,
+      renderLineHighlight: prefs.lineHighlight,
+      cursorStyle: prefs.cursorStyle,
+      cursorBlinking: prefs.cursorBlinking,
+      cursorSmoothCaretAnimation: prefs.smoothCaret ? 'on' : 'off',
+      smoothScrolling: !!prefs.smoothScrolling,
+      scrollBeyondLastLine: !!prefs.scrollBeyondLastLine,
       wordWrap: prefs.wrap ? 'on' : 'off',
       minimap: { enabled: !!prefs.mini, renderCharacters: false, showSlider: 'mouseover', maxColumn: 100 },
       stickyScroll: { enabled: !!prefs.sticky, maxLineCount: 5 },
@@ -322,16 +481,18 @@
       autoClosingBrackets: prefs.autoClose ? 'languageDefined' : 'never',
       autoClosingQuotes: prefs.autoClose ? 'languageDefined' : 'never',
       autoSurround: prefs.autoClose ? 'languageDefined' : 'never',
-      formatOnPaste: !!prefs.formatPaste
+      formatOnPaste: !!prefs.formatPaste,
+      ...(prefs.editorExtra || {})   // settings.json "editorOptions"
     };
   }
+  const modelOptions = () => ({ tabSize: prefs.tabSize, indentSize: prefs.tabSize, insertSpaces: !!prefs.insertSpaces });
 
   function applyPrefs() {
     applyThemeUI();
     if (!window.monaco || !ed) return;
-    monaco.editor.setTheme(monacoThemeName());
+    monaco.editor.setTheme(currentMonacoTheme());
     ed.updateOptions(editorOptions());
-    for (const t of tabs) t.model.updateOptions({ tabSize: prefs.tabSize, indentSize: prefs.tabSize });
+    for (const t of tabs) t.model.updateOptions(modelOptions());
     applyDiagnostics();
     syncSettingsUI();
     updateStatus();
@@ -345,8 +506,8 @@
   function setPref(key, value) {
     prefs[key] = value;
     if (key === 'fontFamily') setTimeout(remeasure, 0);
-    if (key === 'theme') { if (themeOf(value).dark) prefs.lastDark = value; else prefs.lastLight = value; }
     savePrefs(); applyPrefs();
+    if (SPEC_PREFS.has(key)) queueSettingsWrite();
   }
   function zoom(dir) { setPref('font', Math.max(8, Math.min(40, prefs.font + dir))); }
 
@@ -367,7 +528,8 @@
       .map(name => ({ name, mono: !/^(Segoe UI|Arial)$/.test(name) }));
   }
 
-  let fontsLoaded = false;
+  // Installed fonts: fill the Settings list and the settings.json "fontFamily" autocomplete.
+  let fontsLoaded = false, fontNames = [];
   async function loadFonts() {
     if (fontsLoaded) return;
     fontsLoaded = true;
@@ -375,34 +537,230 @@
     try { list = isTauri ? await invoke('list_fonts') : browserFonts(); }
     catch (e) { console.warn('[ashPad] font list failed', e); fontsLoaded = false; }
     fillFontSelect(list);
+    // Monospace fonts first: they are the ones that suit code.
+    fontNames = [...list.filter(f => f.mono), ...list.filter(f => !f.mono)].map(f => f.name);
+    if (fontNames.length && window.monaco) registerConfigSchemas();
   }
 
+  // Font picker: a button that opens a searchable list (a native <select> can't be searched).
+  let fontList = [], fontPickOpen = false, fpItems = [], fpIndex = -1;
+  const fontLabel = v => v || 'Default';
   function fillFontSelect(list) {
-    const sel = $('setFontFamily');
-    const opt = (v, label) => { const o = document.createElement('option'); o.value = v; o.textContent = label; o.style.fontFamily = v ? quoteFont(v) : ''; return o; };
-    const kids = [opt('', 'Default (Cascadia Code / Consolas)')];
-    const mono = list.filter(f => f.mono), other = list.filter(f => !f.mono);
-    for (const [label, group] of [['Monospace', mono], ['Other fonts', other]]) {
-      if (!group.length) continue;
-      const g = document.createElement('optgroup'); g.label = label;
-      for (const f of group) g.append(opt(f.name, f.name));
-      kids.push(g);
-    }
-    // Keep the saved font listed even before the full list loads.
-    if (prefs.fontFamily && !list.some(f => f.name === prefs.fontFamily)) kids.splice(1, 0, opt(prefs.fontFamily, prefs.fontFamily));
-    sel.replaceChildren(...kids);
+    fontList = list;
     syncFontSelect();
+    if (fontPickOpen) renderFontPick();
   }
-  function syncFontSelect() { const s = $('setFontFamily'); if (s) s.value = prefs.fontFamily || ''; }
+  function syncFontSelect() {
+    const b = $('setFontFamily');
+    if (!b) return;
+    const l = b.querySelector('.fb-label');
+    l.textContent = fontLabel(prefs.fontFamily);
+    l.style.fontFamily = prefs.fontFamily ? quoteFont(prefs.fontFamily) : '';
+    b.title = prefs.fontFamily ? prefs.fontFamily : 'Default (Cascadia Code / Consolas)';
+  }
+  function fontPickEl() {
+    let el = $('fontPick');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'fontPick'; el.className = 'font-pick pop-wrap'; // pop-wrap: clicks here don't close Settings
+    el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Choose font');
+    el.innerHTML = '<input class="fp-search" type="text" placeholder="Search fonts…" aria-label="Search fonts" autocomplete="off" spellcheck="false">'
+      + '<div class="fp-list" role="listbox" aria-label="Fonts"></div>';
+    document.body.append(el);
+    const inp = el.querySelector('.fp-search'), listEl = el.querySelector('.fp-list');
+    inp.addEventListener('input', renderFontPick);
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveFontPick(e.key === 'ArrowDown' ? 1 : -1); }
+      else if (e.key === 'PageDown' || e.key === 'PageUp') { e.preventDefault(); moveFontPick(e.key === 'PageDown' ? 8 : -8); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (fpItems[fpIndex]) chooseFont(fpItems[fpIndex].dataset.v); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFontPick(true); }
+      else if (e.key === 'Tab') closeFontPick(false);
+    });
+    listEl.addEventListener('pointerdown', e => e.preventDefault()); // keep focus in the search box
+    listEl.addEventListener('click', e => { const it = e.target.closest('.fp-item'); if (it) chooseFont(it.dataset.v); });
+    listEl.addEventListener('pointermove', e => {
+      const it = e.target.closest('.fp-item'); const i = fpItems.indexOf(it);
+      if (i >= 0 && i !== fpIndex) setFontPickIndex(i, false);
+    });
+    return el;
+  }
+  function renderFontPick() {
+    const el = fontPickEl(), listEl = el.querySelector('.fp-list');
+    const q = el.querySelector('.fp-search').value.trim().toLowerCase();
+    const match = n => !q || n.toLowerCase().includes(q);
+    const item = (v, label) => {
+      const d = document.createElement('div');
+      d.className = 'fp-item'; d.dataset.v = v; d.setAttribute('role', 'option'); d.textContent = label;
+      if (v) d.style.fontFamily = quoteFont(v);
+      if (v === (prefs.fontFamily || '')) { d.classList.add('current'); d.setAttribute('aria-selected', 'true'); }
+      return d;
+    };
+    const kids = [];
+    if (match('Default') || match('Cascadia') || match('Consolas')) kids.push(item('', 'Default (Cascadia Code / Consolas)'));
+    const known = new Set(fontList.map(f => f.name));
+    if (prefs.fontFamily && !known.has(prefs.fontFamily) && match(prefs.fontFamily)) kids.push(item(prefs.fontFamily, prefs.fontFamily));
+    for (const [label, group] of [['Monospace', fontList.filter(f => f.mono)], ['Other fonts', fontList.filter(f => !f.mono)]]) {
+      const hits = group.filter(f => match(f.name));
+      if (!hits.length) continue;
+      const h = document.createElement('div'); h.className = 'fp-group'; h.textContent = label; kids.push(h);
+      for (const f of hits) kids.push(item(f.name, f.name));
+    }
+    if (!fontList.length) { const m = document.createElement('div'); m.className = 'fp-note'; m.textContent = 'Loading installed fonts…'; kids.push(m); }
+    else if (!kids.some(k => k.classList.contains('fp-item'))) { const m = document.createElement('div'); m.className = 'fp-note'; m.textContent = 'No fonts match'; kids.push(m); }
+    listEl.replaceChildren(...kids);
+    fpItems = [...listEl.querySelectorAll('.fp-item')];
+    const cur = fpItems.findIndex(i => i.classList.contains('current'));
+    setFontPickIndex(q ? 0 : Math.max(0, cur), true);
+  }
+  function setFontPickIndex(i, scroll) {
+    fpItems[fpIndex]?.classList.remove('active');
+    fpIndex = fpItems.length ? Math.max(0, Math.min(fpItems.length - 1, i)) : -1;
+    const it = fpItems[fpIndex];
+    if (!it) return;
+    it.classList.add('active');
+    if (scroll) it.scrollIntoView({ block: 'nearest' });
+  }
+  const moveFontPick = d => setFontPickIndex(fpIndex + d, true);
+  function placeFontPick() {
+    const el = fontPickEl(), r = $('setFontFamily').getBoundingClientRect();
+    const w = Math.max(r.width, 250), below = innerHeight - r.bottom - 10, above = r.top - 10;
+    const up = below < 220 && above > below;
+    el.style.width = w + 'px';
+    el.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    el.style.top = up ? '' : (r.bottom + 4) + 'px';
+    el.style.bottom = up ? (innerHeight - r.top + 4) + 'px' : '';
+    el.style.maxHeight = Math.min(340, up ? above : below) + 'px';
+    el.classList.toggle('up', up);
+  }
+  function openFontPick() {
+    const el = fontPickEl(), inp = el.querySelector('.fp-search');
+    loadFonts();
+    inp.value = '';
+    placeFontPick();
+    renderFontPick();
+    fontPickOpen = true;
+    el.classList.add('open');
+    $('setFontFamily').setAttribute('aria-expanded', 'true');
+    inp.focus();
+  }
+  function closeFontPick(refocus) {
+    if (!fontPickOpen) return;
+    fontPickOpen = false;
+    $('fontPick')?.classList.remove('open');
+    $('setFontFamily')?.setAttribute('aria-expanded', 'false');
+    if (refocus) $('setFontFamily')?.focus();
+  }
+  function chooseFont(v) {
+    closeFontPick(true);
+    if (v !== (prefs.fontFamily || '')) setPref('fontFamily', v);
+    else syncFontSelect();
+  }
+  function wireFontPick() {
+    const b = $('setFontFamily');
+    b.addEventListener('click', () => (fontPickOpen ? closeFontPick(true) : openFontPick()));
+    b.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); openFontPick(); } });
+    b.addEventListener('pointerenter', loadFonts, { once: true }); // start reading fonts a moment early
+    document.addEventListener('pointerdown', e => {
+      if (fontPickOpen && !e.target.closest('#fontPick, #setFontFamily')) closeFontPick(false);
+    }, true);
+    window.addEventListener('resize', () => closeFontPick(false));
+    document.querySelector('#settings .set-body')?.addEventListener('scroll', () => closeFontPick(false));
+  }
+
+  // ---------- File types: ashPad in Windows' "Open with" menu (desktop app) ----------
+  // Never the default app, never script/program types. Keep in sync with open-with.nsh (uninstall list).
+  const OPEN_WITH_GROUPS = [
+    ['Text & documents', '.txt .text .log .md .markdown .mdx .rst .adoc .tex .csv .tsv'],
+    ['Data & config', '.json .jsonc .json5 .xml .xsd .xsl .xslt .yml .yaml .toml .ini .cfg .conf .config .env .properties .editorconfig .gitignore .gitattributes .npmrc .yarnrc .babelrc .eslintrc .prettierrc .lock'],
+    ['Web', '.html .htm .xhtml .css .scss .sass .less .styl .js .mjs .cjs .jsx .ts .tsx .mts .cts .vue .svelte .svg .jsp .jspx .asp .aspx .razor .cshtml'],
+    ['Code', '.py .pyw .pyi .java .kt .kts .gradle .groovy .scala .c .h .cpp .cc .cxx .hpp .hh .hxx .m .mm .cs .csx .csproj .fsproj .vbproj .sln .fs .go .rs .rb .php .pl .pm .lua .r .dart .swift .sql .graphql .gql .proto .sh .bash .zsh .dockerfile .makefile .cmake']
+  ].map(([name, list]) => [name, list.split(' ')]);
+  const OPEN_WITH_TYPES = OPEN_WITH_GROUPS.flatMap(([, l]) => l);
+  const OPEN_WITH_DEFAULTS = ['.txt', '.js', '.css']; // what the installer adds
+  let ftHave = null, ftWant = new Set(), ftBusy = false;
+  const sameSet = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+  function renderFileTypes() {
+    const box = $('ftList');
+    const kids = OPEN_WITH_GROUPS.map(([name, list]) => {
+      const g = document.createElement('div'); g.className = 'ft-group';
+      const h = document.createElement('div'); h.className = 'ft-head'; h.textContent = name; g.append(h);
+      const grid = document.createElement('div'); grid.className = 'ft-grid';
+      for (const ext of list) {
+        const l = document.createElement('label'); l.className = 'ft-item';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.ext = ext; cb.checked = ftWant.has(ext);
+        cb.disabled = !isTauri || ftHave == null;
+        l.append(cb, document.createTextNode(ext)); grid.append(l);
+      }
+      g.append(grid); return g;
+    });
+    box.replaceChildren(...kids);
+    syncFileTypesUI();
+  }
+  function syncFileTypesUI() {
+    const changed = ftHave != null && !sameSet(ftHave, ftWant);
+    $('ftApply').disabled = !changed || ftBusy;
+    $('ftCount').textContent = ftHave == null ? '' : ftWant.size + ' of ' + OPEN_WITH_TYPES.length + ' selected' + (changed ? ' · not applied yet' : '');
+    document.querySelectorAll('#ftTools button').forEach(b => { b.disabled = !isTauri || ftHave == null; });
+  }
+  async function loadFileTypes() {
+    if (!isTauri) { $('ftNote').hidden = false; renderFileTypes(); return; }
+    try { ftHave = new Set(await invoke('get_open_with', { types: OPEN_WITH_TYPES })); }
+    catch (e) { fail('Could not read file types', e); return; }
+    ftWant = new Set(ftHave);
+    renderFileTypes();
+  }
+  async function applyFileTypes() {
+    if (!isTauri || ftHave == null || ftBusy) return;
+    const add = [...ftWant].filter(x => !ftHave.has(x)), remove = [...ftHave].filter(x => !ftWant.has(x));
+    ftBusy = true; syncFileTypesUI();
+    try {
+      await invoke('set_open_with', { add, remove });
+      ftHave = new Set(ftWant);
+      toast('File types updated');
+    } catch (e) { fail('Could not update file types', e); }
+    finally { ftBusy = false; syncFileTypesUI(); }
+  }
+  function wireFileTypes() {
+    $('ftList').addEventListener('change', e => {
+      const cb = e.target.closest('input[data-ext]'); if (!cb) return;
+      if (cb.checked) ftWant.add(cb.dataset.ext); else ftWant.delete(cb.dataset.ext);
+      syncFileTypesUI();
+    });
+    $('ftTools').addEventListener('click', e => {
+      const b = e.target.closest('button[data-ft]'); if (!b) return;
+      ftWant = new Set(b.dataset.ft === 'all' ? OPEN_WITH_TYPES : b.dataset.ft === 'defaults' ? OPEN_WITH_DEFAULTS : []);
+      renderFileTypes();
+    });
+    $('ftApply').addEventListener('click', applyFileTypes);
+    $('ftDefault').addEventListener('click', async () => {
+      if (!isTauri) { toast('Available in the installed app only'); return; }
+      if (ftHave != null && !sameSet(ftHave, ftWant)) await applyFileTypes(); // ticked types must be registered first
+      try { await invoke('open_default_apps'); }
+      catch (e) { fail('Could not open Windows Settings', e); }
+    });
+    document.querySelector('#settings .set-cat[data-cat="types"]').addEventListener('click', () => { if (ftHave == null) loadFileTypes(); });
+    renderFileTypes();
+  }
+  function showFileTypes() {
+    pops.settings?.(true);
+    document.querySelector('#settings .set-cat[data-cat="types"]')?.click();
+  }
+  // First start after installing: offer to choose more file types (asked once).
+  async function firstRunFileTypes() {
+    if (!isTauri || prefs.fileTypesAsked) return;
+    prefs.fileTypesAsked = true; savePrefs();
+    const pick = await ask({
+      title: 'Welcome to ashPad',
+      message: 'ashPad is in the "Open with" menu for .txt, .js and .css files. Do you want to add more file types, or make ashPad the default for some of them? You can change this anytime in Settings → File types.',
+      buttons: [{ id: 'later', label: 'Not now' }, { id: 'choose', label: 'Choose file types', primary: true }]
+    });
+    if (pick === 'choose') showFileTypes();
+  }
 
   // ---------- Settings panel ----------
   function fillSettings() {
     const sel = $('setTheme');
-    const opt = (id, th) => { const o = document.createElement('option'); o.value = id; o.textContent = th.name; return o; };
-    const gDark = document.createElement('optgroup'); gDark.label = 'Dark';
-    const gLight = document.createElement('optgroup'); gLight.label = 'Light';
-    for (const [id, th] of Object.entries(THEMES)) (th.dark ? gDark : gLight).append(opt(id, th));
-    sel.replaceChildren(gDark, gLight);
+    fillThemeSelect();
     sel.addEventListener('change', () => setPref('theme', sel.value));
 
     $('setFont').addEventListener('change', e => {
@@ -410,23 +768,34 @@
       setPref('font', Number.isFinite(v) ? Math.max(8, Math.min(40, v)) : DEFAULTS.font);
     });
     $('setTab').addEventListener('change', e => setPref('tabSize', parseInt(e.target.value, 10) || 4));
-    const ff = $('setFontFamily');
     fillFontSelect([]);
-    ff.addEventListener('focus', loadFonts);
-    ff.addEventListener('pointerdown', loadFonts);
-    ff.addEventListener('change', () => setPref('fontFamily', ff.value));
+    wireFontPick();
+    wireFileTypes();
     document.querySelectorAll('#settings [data-pref]').forEach(cb =>
       cb.addEventListener('change', () => setPref(cb.dataset.pref, cb.checked)));
     $('resetPrefs').addEventListener('click', () => {
       const keep = { explorer: prefs.explorer, explorerWidth: prefs.explorerWidth };
       Object.assign(prefs, DEFAULTS, keep);
-      savePrefs(); applyPrefs(); remeasure(); toast('Settings reset');
+      savePrefs(); applyPrefs(); remeasure(); queueSettingsWrite(); toast('Settings reset');
     });
+    $('openSettingsJson').addEventListener('click', () => { pops.settings?.(false); openConfig('settings'); });
+    $('openThemeJson').addEventListener('click', () => { pops.settings?.(false); openConfig('theme'); });
+  }
+  // Built-in themes, plus theme.json once it exists.
+  function fillThemeSelect() {
+    const sel = $('setTheme');
+    if (!sel) return;
+    const kids = Object.entries(RESOLVED).map(([id, th]) => new Option(th.name, id));
+    if (customTheme) kids.push(new Option(customTheme.name + ' — theme.json', 'custom'));
+    sel.replaceChildren(...kids);
+    sel.value = validTheme(prefs.theme) ? prefs.theme : 'dark';
   }
   function syncSettingsUI() {
-    $('setTheme').value = THEMES[prefs.theme] ? prefs.theme : 'monokai';
+    $('setTheme').value = validTheme(prefs.theme) ? prefs.theme : 'dark';
     $('setFont').value = prefs.font;
-    $('setTab').value = String(prefs.tabSize);
+    const tabSel = $('setTab'), ts = String(prefs.tabSize);
+    if (![...tabSel.options].some(o => o.value === ts)) tabSel.append(new Option(ts, ts)); // e.g. 3 from settings.json
+    tabSel.value = ts;
     syncFontSelect();
     document.querySelectorAll('#settings [data-pref]').forEach(cb => { cb.checked = !!prefs[cb.dataset.pref]; });
     const dark = themeOf(prefs.theme).dark;
@@ -436,18 +805,378 @@
     $('blackRow').title = dark ? '' : 'Only for dark themes';
   }
 
-  // ---------- Tabs ----------
-  function isBlank(t) { return !!t && !t.path && !t.handle && !t.dirty && t.model.getValueLength() === 0; }
+  // =====================================================================
+  // settings.json and theme.json: open in the editor, apply on save (like Sublime)
+  // =====================================================================
+  // key = name in settings.json, pref = name inside ashPad.
+  const SPEC = [
+    { key: 'theme', pref: 'theme', type: ['theme'], desc: 'Colour theme: "dark", "light" (built in) or "custom" (your theme.json).' },
+    { key: 'blackBackground', pref: 'black', type: ['bool'], desc: 'Black editor background (dark themes only). The window frame keeps the theme colours.' },
+    { key: 'blackBackgroundColor', pref: 'blackColor', type: ['color'], desc: 'Colour used by blackBackground. Empty = the theme\'s "ui.blackBackground" (#000000).' },
+    { key: 'fontSize', pref: 'font', type: ['int', 8, 40], desc: 'Editor font size in px.' },
+    { key: 'fontFamily', pref: 'fontFamily', type: ['string'], desc: 'Editor font: the name of any font installed on this PC, e.g. "Consolas". Empty = Cascadia Code / Consolas. Press Ctrl+Space inside the quotes to pick from installed fonts.' },
+    { key: 'lineHeight', pref: 'lineHeight', type: ['num', 1, 3], desc: 'Line height as a multiple of the font size.' },
+    { key: 'fontLigatures', pref: 'ligatures', type: ['bool'], desc: 'Join pairs like => and != into one symbol (if the font supports it).' },
+    { key: 'tabSize', pref: 'tabSize', type: ['int', 1, 16], desc: 'Spaces per indent level.' },
+    { key: 'insertSpaces', pref: 'insertSpaces', type: ['bool'], desc: 'Tab key inserts spaces instead of a tab character.' },
+    { key: 'wordWrap', pref: 'wrap', type: ['bool'], desc: 'Wrap long lines to the window width.' },
+    { key: 'rulers', pref: 'rulers', type: ['rulers'], desc: 'Vertical guide lines at these columns, e.g. [80, 120].' },
+    { key: 'minimap', pref: 'mini', type: ['bool'], desc: 'Code overview on the right.' },
+    { key: 'stickyScroll', pref: 'sticky', type: ['bool'], desc: 'Keep the current block\'s first lines visible while scrolling.' },
+    { key: 'lineNumbers', pref: 'lineNumbers', type: ['bool'], desc: 'Show line numbers.' },
+    { key: 'codeFolding', pref: 'folding', type: ['bool'], desc: 'Fold arrows next to the line numbers.' },
+    { key: 'bracketPairColors', pref: 'bracketColors', type: ['bool'], desc: 'Colour matching bracket pairs.' },
+    { key: 'indentGuides', pref: 'indentGuides', type: ['bool'], desc: 'Vertical indent lines.' },
+    { key: 'showWhitespace', pref: 'whitespace', type: ['bool'], desc: 'Show spaces and tabs everywhere (otherwise only in selections).' },
+    { key: 'highlightCurrentLine', pref: 'lineHighlight', type: ['enum', 'none', 'gutter', 'line', 'all'], desc: 'How the current line is highlighted.' },
+    { key: 'cursorStyle', pref: 'cursorStyle', type: ['enum', 'line', 'line-thin', 'block', 'block-outline', 'underline', 'underline-thin'], desc: 'Cursor shape.' },
+    { key: 'cursorBlinking', pref: 'cursorBlinking', type: ['enum', 'blink', 'smooth', 'phase', 'expand', 'solid'], desc: 'Cursor blink style.' },
+    { key: 'smoothCaret', pref: 'smoothCaret', type: ['bool'], desc: 'Animate the cursor as it moves.' },
+    { key: 'smoothScrolling', pref: 'smoothScrolling', type: ['bool'], desc: 'Animate scrolling in the editor.' },
+    { key: 'scrollBeyondLastLine', pref: 'scrollBeyondLastLine', type: ['bool'], desc: 'Allow scrolling past the last line.' },
+    { key: 'suggestions', pref: 'suggest', type: ['bool'], desc: 'Suggestions while typing.' },
+    { key: 'parameterHints', pref: 'paramHints', type: ['bool'], desc: 'Show function parameter hints.' },
+    { key: 'hoverInfo', pref: 'hover', type: ['bool'], desc: 'Show info when hovering code.' },
+    { key: 'errorChecking', pref: 'diagnostics', type: ['bool'], desc: 'Error checking for JS/TS/JSON/CSS.' },
+    { key: 'autoCloseBrackets', pref: 'autoClose', type: ['bool'], desc: 'Auto-close brackets and quotes.' },
+    { key: 'formatOnPaste', pref: 'formatPaste', type: ['bool'], desc: 'Format pasted code.' },
+    { key: 'animations', pref: 'animations', type: ['bool'], desc: 'Animate menus, tabs and panels.' },
+    { key: 'editorOptions', pref: 'editorExtra', type: ['object'], desc: 'Any other Monaco editor option, e.g. { "cursorWidth": 3 }. Applied last.' }
+  ];
+  const SPEC_KEYS = new Set(SPEC.map(s => s.key));
+  const SPEC_PREFS = new Set(SPEC.map(s => s.pref));
 
-  function addTab({ name, text = '', path = null, handle = null, dirty = false, language = null, view = null }, activate = true) {
+  function checkSetting(type, v) {
+    switch (type[0]) {
+      case 'bool': return typeof v === 'boolean' ? v : undefined;
+      case 'int': case 'num':
+        if (typeof v !== 'number' || !Number.isFinite(v)) return undefined;
+        return Math.min(type[2], Math.max(type[1], type[0] === 'int' ? Math.round(v) : v));
+      case 'enum': return type.slice(1).includes(v) ? v : undefined;
+      case 'string': return typeof v === 'string' ? v.trim() : undefined;
+      case 'color': return v === '' ? '' : (hex(v) || undefined);
+      case 'theme': { if (v === 'monokai') v = 'dark'; else if (v === 'monokai-light') v = 'light'; // old names
+        return BUILTIN[v] || v === 'custom' ? v : undefined; }
+      case 'rulers': return Array.isArray(v) && v.every(n => Number.isInteger(n) && n > 0 && n < 1000) ? v : undefined;
+      case 'object': {
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+        const o = { ...v };
+        for (const k of ['model', 'value', 'language', 'theme']) delete o[k];
+        return o;
+      }
+    }
+    return undefined;
+  }
+
+  // JSON with // and /* */ comments and trailing commas allowed.
+  function parseJsonc(text) {
+    const src = String(text || '').replace(/^\uFEFF/, '');
+    // 1) Comments -> spaces (positions stay the same, so line numbers in errors are right).
+    let a = '', inStr = false;
+    for (let i = 0; i < src.length;) {
+      const c = src[i];
+      if (inStr) {
+        if (c === '\\') { a += c + (src[i + 1] ?? ''); i += 2; continue; }
+        if (c === '"') inStr = false;
+        a += c; i++; continue;
+      }
+      if (c === '"') { inStr = true; a += c; i++; continue; }
+      if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') { a += ' '; i++; } continue; }
+      if (c === '/' && src[i + 1] === '*') {
+        const end = src.indexOf('*/', i + 2), stop = end < 0 ? src.length : end + 2;
+        a += src.slice(i, stop).replace(/[^\n]/g, ' '); i = stop; continue;
+      }
+      a += c; i++;
+    }
+    // 2) Trailing commas -> spaces.
+    let out = ''; inStr = false;
+    for (let i = 0; i < a.length; i++) {
+      const c = a[i];
+      if (inStr) {
+        if (c === '\\') { out += c + (a[i + 1] ?? ''); i++; continue; }
+        if (c === '"') inStr = false;
+        out += c; continue;
+      }
+      if (c === '"') inStr = true;
+      if (c === ',') {
+        let j = i + 1;
+        while (j < a.length && /\s/.test(a[j])) j++;
+        if (a[j] === '}' || a[j] === ']') { out += ' '; continue; }
+      }
+      out += c;
+    }
+    if (!out.trim()) return {};
+    try { return JSON.parse(out); }
+    catch (e) {
+      const m = /position (\d+)/.exec(e.message || '');
+      const line = m ? out.slice(0, +m[1]).split('\n').length : 0;
+      throw new Error(line ? `error on line ${line}` : 'not valid JSON');
+    }
+  }
+  const listBad = bad => bad.slice(0, 4).join(', ') + (bad.length > 4 ? ` (+${bad.length - 4} more)` : '');
+
+  // settings object -> prefs. Missing keys go back to their defaults, like Sublime.
+  function applySettingsObject(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('the file must be one { … } object');
+    const bad = [];
+    for (const s of SPEC) {
+      if (!(s.key in obj)) { prefs[s.pref] = DEFAULTS[s.pref]; continue; }
+      const v = checkSetting(s.type, obj[s.key]);
+      if (v === undefined) { bad.push(s.key); prefs[s.pref] = DEFAULTS[s.pref]; } else prefs[s.pref] = v;
+    }
+    for (const k of Object.keys(obj)) if (!SPEC_KEYS.has(k)) bad.push(k);
+    return bad;
+  }
+
+  function loadSettings(text, fromSave) {
+    let bad;
+    try { bad = applySettingsObject(parseJsonc(text)); }
+    catch (e) { toast('settings.json: ' + e.message + (fromSave ? ' — not applied' : '')); return false; }
+    savePrefs();
+    if (fromSave) { applyPrefs(); remeasure(); }
+    if (bad.length) toast('settings.json: ignored ' + listBad(bad));
+    else if (fromSave) toast('Settings applied');
+    return true;
+  }
+
+  function loadCustomTheme(text, fromSave) {
+    const warn = [];
+    try {
+      const raw = parseJsonc(text);
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('the file must be one { … } object');
+      for (const k of Object.keys(raw)) if (!['name', 'extends', 'dark', 'ui', 'editor', 'syntax', 'monacoColors', 'tokenRules'].includes(k)) warn.push(k);
+      if (raw.extends === 'monokai' || raw.extends === 'monokai-light') raw.extends = raw.extends === 'monokai' ? 'dark' : 'light'; // old names
+      if (raw.extends != null && !EXTENDS.includes(raw.extends)) warn.push('extends');
+      // Default: build on ashPad Dark, or ashPad Light when "dark" is false.
+      const ext = BUILTIN[raw.extends] ? raw.extends : raw.extends === 'none' ? 'none' : (raw.dark === false ? 'light' : 'dark');
+      customTheme = resolveTheme(raw, BUILTIN[ext] || null, warn);
+      customTheme.extends = ext;
+    } catch (e) { toast('theme.json: ' + e.message + (fromSave ? ' — not applied' : '')); return false; }
+    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(customTheme)); } catch {}
+    fillThemeSelect();
+    if (fromSave) { if (prefs.theme === 'custom') applyPrefs(); else setPref('theme', 'custom'); }
+    else if (prefs.theme === 'custom') applyThemeUI();
+    if (warn.length) toast('theme.json: ignored ' + listBad(warn));
+    else if (fromSave) toast('Theme applied');
+    return true;
+  }
+
+  // A full theme.json for the current theme: every colour listed, ready to edit.
+  function themeTemplate() {
+    const id = prefs.theme, th = themeOf(id);
+    const ui = { ...th.ui };
+    if (ui.unsavedLine === ui.accent) delete ui.unsavedLine; // left out = follows the accent
+    const syntax = {};
+    for (const [k, v] of Object.entries(th.syntax)) syntax[k] = v.style || k === 'comment' ? { color: v.color, style: v.style } : v.color;
+    return JSON.stringify({
+      name: BUILTIN[id] ? th.name + ' (custom)' : th.name,
+      extends: BUILTIN[id] ? id : (EXTENDS.includes(th.extends) ? th.extends : 'dark'),
+      dark: th.dark, ui, editor: th.editor, syntax,
+      monacoColors: th.monacoColors, tokenRules: th.tokenRules
+    }, null, 2) + '\n';
+  }
+
+  // ---------- Where the files live ----------
+  // Desktop app: real files in the app's config folder (%APPDATA%\com.ashishrai.ashpad).
+  // Browser test: kept in localStorage.
+  const CONFIG = {
+    settings: { name: 'settings.json', uri: 'ashpad://config/settings.json', path: null },
+    theme: { name: 'theme.json', uri: 'ashpad://config/theme.json', path: null }
+  };
+  const storeKey = kind => 'ashpadFile:' + CONFIG[kind].name;
+  async function configExists(kind) {
+    if (!isTauri) return localStorage.getItem(storeKey(kind)) != null;
+    const r = await invoke('config_path', { name: CONFIG[kind].name });
+    CONFIG[kind].path = r.path;
+    return !!r.exists;
+  }
+  async function readConfig(kind) {
+    if (!(await configExists(kind))) return null;
+    return isTauri ? invoke('read_text_file', { path: CONFIG[kind].path }) : localStorage.getItem(storeKey(kind));
+  }
+  async function writeConfig(kind, text) {
+    if (!isTauri) { localStorage.setItem(storeKey(kind), text); return; }
+    if (!CONFIG[kind].path) await configExists(kind);
+    await invoke('write_text_file', { path: CONFIG[kind].path, contents: text });
+  }
+  const configKindOfPath = p => Object.keys(CONFIG).find(k => CONFIG[k].path && samePath(p, CONFIG[k].path)) || null;
+
+  // ---------- Settings panel / zoom -> settings.json ----------
+  // Only the changed lines are rewritten, so the file's own layout and comments stay.
+  let settingsFileText = null, settingsTimer = 0;
+  const settingsObject = () => Object.fromEntries(SPEC.map(s => [s.key, prefs[s.pref]]));
+  const fullSettingsText = () => JSON.stringify(settingsObject(), null, 2) + '\n';
+  function nextSettingsText() {
+    if (settingsFileText == null) return fullSettingsText();
+    let cur;
+    try { cur = parseJsonc(settingsFileText); } catch { return null; } // has an error: leave the user's file alone
+    if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return null;
+    const want = settingsObject();
+    let text = settingsFileText;
+    for (const s of SPEC) {
+      const have = s.key in cur ? cur[s.key] : DEFAULTS[s.pref];
+      if (JSON.stringify(have) === JSON.stringify(want[s.key])) continue;
+      const v = JSON.stringify(want[s.key]);
+      const re = new RegExp('("' + s.key + '"\\s*:\\s*)(true|false|null|-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?|"(?:[^"\\\\\\n]|\\\\.)*")');
+      if (s.key in cur && re.test(text)) text = text.replace(re, (_, a) => a + v);
+      else if (!(s.key in cur) && /\{\s*"/.test(text)) text = text.replace(/\{(\s*)"/, (_, ws) => `{\n  "${s.key}": ${v},${ws}"`);
+      else return fullSettingsText();
+    }
+    return text === settingsFileText ? null : text;
+  }
+  async function writeSettingsFile() {
+    clearTimeout(settingsTimer); settingsTimer = 0;
+    try {
+      const text = nextSettingsText();
+      if (text != null) { await writeConfig('settings', text); settingsFileText = text; syncConfigTab('settings', text); }
+      try { localStorage.removeItem(PENDING_KEY); } catch {}
+    } catch (e) { console.warn('[ashPad] could not write settings.json', e); }
+  }
+  function queueSettingsWrite() {
+    try { localStorage.setItem(PENDING_KEY, '1'); } catch {} // written on next start if the app closes first
+    clearTimeout(settingsTimer);
+    settingsTimer = setTimeout(writeSettingsFile, 150);
+  }
+  // An open, unchanged settings.json tab follows changes made elsewhere.
+  function syncConfigTab(kind, text) {
+    const t = tabs.find(x => x.config === kind);
+    if (!t || t.dirty || t.model.getValue() === text) return;
+    t.syncing = true;
+    t.model.setValue(text);
+    t.savedVersion = t.model.getAlternativeVersionId();
+    t.syncing = false;
+    t.dirty = false;
+    renderTabs(); updateTitle();
+  }
+
+  // ---------- Startup ----------
+  async function loadConfig() {
+    try { const t = await readConfig('theme'); if (t != null) loadCustomTheme(t, false); }
+    catch (e) { console.warn('[ashPad] theme.json', e); }
+    try {
+      let pending = false;
+      try { pending = !!localStorage.getItem(PENDING_KEY); } catch {}
+      const text = await readConfig('settings');
+      settingsFileText = text;
+      if (text == null || pending) await writeSettingsFile(); // first start, or a change not yet written
+      else loadSettings(text, false);
+    } catch (e) { console.warn('[ashPad] settings.json', e); }
+  }
+
+  // ---------- Open in a tab ----------
+  async function openConfig(kind, { content = null, dirty = false, view = null, activate = true } = {}) {
+    if (kind === 'settings') loadFonts(); // installed fonts for "fontFamily" autocomplete
+    const open = tabs.find(t => t.config === kind);
+    if (open) { if (activate) switchTo(open); return open; }
+    let text = content;
+    if (text == null) {
+      try { text = await readConfig(kind); }
+      catch (e) { fail('Could not read ' + CONFIG[kind].name, e); return null; }
+      if (text == null) {
+        text = kind === 'settings' ? fullSettingsText() : themeTemplate();
+        try { await writeConfig(kind, text); if (kind === 'settings') settingsFileText = text; }
+        catch (e) { fail('Could not create ' + CONFIG[kind].name, e); }
+      }
+    }
+    const blank = activate && isBlank(active) ? active : null;
+    const t = addTab({ name: CONFIG[kind].name, text, path: CONFIG[kind].path, dirty, language: 'json', view,
+      uri: monaco.Uri.parse(CONFIG[kind].uri), config: kind }, activate);
+    if (blank && blank !== t) dropTab(blank);
+    return t;
+  }
+
+  async function saveConfigTab(t, text) {
+    await writeConfig(t.config, text);
+    if (t.config === 'settings') {
+      clearTimeout(settingsTimer); settingsTimer = 0;
+      try { localStorage.removeItem(PENDING_KEY); } catch {}
+      settingsFileText = text;
+      loadSettings(text, true);
+    } else {
+      loadCustomTheme(text, true);
+    }
+  }
+
+  // ---------- Autocomplete, hover help, checks and colour swatches while editing ----------
+  function settingsSchema() {
+    const properties = {};
+    for (const s of SPEC) {
+      const t = s.type, p = { description: s.desc, default: DEFAULTS[s.pref] };
+      if (t[0] === 'bool') p.type = 'boolean';
+      else if (t[0] === 'int') Object.assign(p, { type: 'integer', minimum: t[1], maximum: t[2] });
+      else if (t[0] === 'num') Object.assign(p, { type: 'number', minimum: t[1], maximum: t[2] });
+      else if (t[0] === 'enum') p.enum = t.slice(1);
+      else if (t[0] === 'string') p.type = 'string';
+      if (s.key === 'fontFamily' && fontNames.length) p.examples = ['', ...fontNames]; // installed fonts as suggestions
+      else if (t[0] === 'color') Object.assign(p, { type: 'string', format: 'color-hex', pattern: '^$|' + HEX_PATTERN });
+      else if (t[0] === 'theme') {
+        p.enum = [...Object.keys(BUILTIN), 'custom'];
+        p.enumDescriptions = [...Object.values(BUILTIN).map(b => b.name), 'theme.json'];
+      }
+      else if (t[0] === 'rulers') Object.assign(p, { type: 'array', items: { type: 'integer', minimum: 1, maximum: 999 } });
+      else if (t[0] === 'object') p.type = 'object';
+      properties[s.key] = p;
+    }
+    return { type: 'object', properties, additionalProperties: false, allowComments: true, allowTrailingCommas: true };
+  }
+  function themeSchema() {
+    const color = d => ({ type: 'string', format: 'color-hex', pattern: HEX_PATTERN, description: d });
+    const group = (doc, d) => ({ type: 'object', description: d, additionalProperties: false,
+      properties: Object.fromEntries(Object.entries(doc).map(([k, v]) => [k, color(v)])) });
+    const syntax = {};
+    for (const [k, d] of Object.entries(SYNTAX_DOC)) {
+      syntax[k] = { description: d + ' A colour, or { "color": …, "style": "italic bold underline" }.', anyOf: [color(d), {
+        type: 'object', additionalProperties: false, required: ['color'],
+        properties: { color: color(d), style: { type: 'string', description: 'italic, bold, underline, strikethrough (space separated). Empty = normal.' } }
+      }] };
+    }
+    return {
+      type: 'object', additionalProperties: false, allowComments: true, allowTrailingCommas: true,
+      properties: {
+        name: { type: 'string', description: 'Name shown in Settings → Theme.' },
+        extends: { enum: EXTENDS, enumDescriptions: [...Object.values(BUILTIN).map(b => 'Start from the built-in ' + b.name + '. Anything not set here comes from it.'), 'Start from nothing. Missing colours are worked out from the ones you set.'], description: 'What to start from. Default: "dark" (or "light" when "dark" is false).' },
+        dark: { type: 'boolean', description: 'Dark theme? Sets Monaco\'s base colours. The black editor background works only on dark themes.' },
+        ui: group(UI_DOC, 'App colours.'),
+        editor: group(EDITOR_DOC, 'Editor colours.'),
+        syntax: { type: 'object', description: 'Code colours.', additionalProperties: false, properties: syntax },
+        monacoColors: { type: 'object', description: 'Any Monaco / VS Code colour id → colour, e.g. "editorBracketHighlight.foreground1". Applied last.', additionalProperties: color('Colour') },
+        tokenRules: { type: 'array', description: 'Raw Monaco token rules, applied after "syntax", e.g. { "token": "keyword.json", "foreground": "#ff0000", "fontStyle": "bold" }.',
+          items: { type: 'object', required: ['token'], additionalProperties: false,
+            properties: { token: { type: 'string' }, foreground: color('Text colour'), background: color('Background'), fontStyle: { type: 'string' } } } }
+      }
+    };
+  }
+  function registerConfigSchemas() {
+    const json = (monaco.languages.json || monaco.json)?.jsonDefaults;
+    if (!json) return;
+    try {
+      const cur = json.diagnosticsOptions || {};
+      json.setDiagnosticsOptions({
+        ...cur, validate: !!prefs.diagnostics, enableSchemaRequest: false,
+        schemas: [
+          ...(cur.schemas || []).filter(s => !String(s.uri).startsWith('ashpad://schema/')),
+          { uri: 'ashpad://schema/settings.json', fileMatch: [CONFIG.settings.uri], schema: settingsSchema() },
+          { uri: 'ashpad://schema/theme.json', fileMatch: [CONFIG.theme.uri], schema: themeSchema() }
+        ]
+      });
+    } catch (e) { console.warn('[ashPad] schemas', e); }
+  }
+
+  // ---------- Tabs ----------
+  function isBlank(t) { return !!t && !t.config && !t.path && !t.handle && !t.dirty && t.model.getValueLength() === 0; }
+
+  function addTab({ name, text = '', path = null, handle = null, dirty = false, language = null, view = null, uri = null, config = null }, activate = true) {
     const lang = language && knownLangs.has(language) ? language : langFor(name);
-    const model = monaco.editor.createModel(text, lang);
-    model.updateOptions({ tabSize: prefs.tabSize, indentSize: prefs.tabSize });
-    const t = { id: ++seq, name, path, handle, model, view, savedVersion: model.getAlternativeVersionId(), dirty: false };
+    if (uri) monaco.editor.getModel(uri)?.dispose();
+    const model = monaco.editor.createModel(text, lang, uri || undefined);
+    model.updateOptions(modelOptions());
+    const t = { id: ++seq, name, path, handle, model, view, config, savedVersion: model.getAlternativeVersionId(), dirty: false };
     if (dirty) { t.savedVersion = -1; t.dirty = true; }
     model.onDidChangeContent(() => {
+      if (t.syncing) return;
       const d = model.getAlternativeVersionId() !== t.savedVersion;
       if (d !== t.dirty) { t.dirty = d; renderTabs(); updateTitle(); saveSession(); }
+      else queueSessionSave(); // keep unsaved text safe even if Windows shuts down or the app is killed
     });
     tabs.push(t);
     if (activate) switchTo(t); else renderTabs();
@@ -554,7 +1283,7 @@
     if (isBlank(t)) return;
     const keepText = t.dirty || (!t.path && !t.handle);
     closedTabs.push({
-      name: t.name, path: t.path, handle: t.handle, language: langOf(t.model), dirty: t.dirty,
+      name: t.name, path: t.path, handle: t.handle, language: langOf(t.model), dirty: t.dirty, config: t.config,
       view: t === active ? ed.saveViewState() : t.view, content: keepText ? t.model.getValue() : null
     });
     if (closedTabs.length > 20) closedTabs.shift();
@@ -563,6 +1292,7 @@
     const c = closedTabs.pop();
     if (!c) { toast('No closed tabs'); return; }
     try {
+      if (c.config) { await openConfig(c.config, { content: c.dirty ? c.content : null, dirty: c.dirty, view: c.view }); return; }
       if (c.content == null && c.path) {
         const open = tabs.find(t => t.path === c.path);
         if (open) return switchTo(open);
@@ -589,7 +1319,7 @@
       const el = document.createElement('div');
       el.className = 'tab' + (t === active ? ' active' : '') + (t.dirty ? ' dirty' : '');
       el.dataset.id = t.id;
-      el.title = (t.path || t.name) + (t.dirty ? ' • unsaved' : '');
+      el.title = (t.path || t.name) + (t.dirty ? ' • unsaved' : '') + (t.config ? '\nSave (Ctrl+S) to apply' : '');
       el.setAttribute('role', 'tab');
       el.setAttribute('aria-selected', String(t === active));
       el.draggable = true;
@@ -612,8 +1342,6 @@
     const name = active ? (active.dirty ? '● ' : '') + active.name : 'ashPad';
     const winTitle = active ? name + ' — ashPad' : 'ashPad';
     document.title = winTitle;
-    $('winTitle').textContent = name;
-    layoutTitle();
     if (isTauri) { try { T.window?.getCurrentWindow?.().setTitle(winTitle); } catch {} }
   }
 
@@ -674,9 +1402,15 @@
   }
 
   async function openPath(p) {
+    const kind = configKindOfPath(p);
+    if (kind) return openConfig(kind);
     const existing = tabs.find(t => t.path === p);
     if (existing) return switchTo(existing);
-    try { openText(baseName(p), await invoke('read_text_file', { path: p }), { path: p }); }
+    try {
+      const text = await invoke('read_text_file', { path: p });
+      const t = openText(baseName(p), text, { path: p });
+      if (t) t.stamp = await diskStamp(p);
+    }
     catch (e) { fail('Could not open ' + baseName(p), e); }
   }
 
@@ -714,12 +1448,24 @@
     if (!t) return false;
     const version = t.model.getAlternativeVersionId();
     const text = t.model.getValue();
+    if (t.config) {
+      try { await saveConfigTab(t, text); }
+      catch (e) { fail('Could not save ' + t.name, e); return false; }
+      t.savedVersion = version;
+      t.dirty = t.model.getAlternativeVersionId() !== version;
+      renderTabs(); updateTitle(); saveSession();
+      return true;
+    }
     try {
       if (isTauri) {
         let p = t.path;
         if (as || !p) { p = await invoke('pick_save_file', { suggestedName: t.name }); if (!p) return false; }
-        await invoke('write_text_file', { path: p, contents: text });
-        t.path = p; renameTab(t, baseName(p));
+        t.saving = true;
+        try {
+          await invoke('write_text_file', { path: p, contents: text });
+          t.path = p; renameTab(t, baseName(p));
+          t.stamp = await diskStamp(p);
+        } finally { t.saving = false; }
       } else if (!as && t.handle?.createWritable) {
         await writeHandle(t.handle, text);
       } else if (window.showSaveFilePicker) {
@@ -942,12 +1688,14 @@
 
   function setExplorer(show) {
     $('explorer').hidden = !show;
-    $('explorerBtn').setAttribute('aria-pressed', String(show));
     if (prefs.explorer !== show) { prefs.explorer = show; savePrefs(); }
   }
 
   // ---------- Session (saved on tab changes and when the window hides/closes) ----------
+  let sessionTimer = 0;
+  function queueSessionSave() { clearTimeout(sessionTimer); sessionTimer = setTimeout(saveSession, 1500); }
   function saveSession() {
+    clearTimeout(sessionTimer); sessionTimer = 0;
     if (!ready) return;
     try {
       if (active) active.view = ed.saveViewState();
@@ -956,7 +1704,8 @@
       for (const t of tabs) {
         if (!t.path && t.handle && !t.dirty) continue; // clean browser file: can't be reopened without its handle
         const entry = { name: t.name, path: t.path || null, language: langOf(t.model), dirty: t.dirty, active: t === active, view: t.view || null };
-        if (t.dirty || !t.path) {
+        if (t.config) entry.config = t.config;
+        if (t.dirty || (!t.path && !t.config)) {
           const c = t.model.getValue();
           if (used + c.length > MAX_SESSION_CHARS) continue;
           used += c.length; entry.content = c;
@@ -969,25 +1718,75 @@
     } catch (e) { console.warn('[ashPad] session save failed', e); }
   }
 
-  function migrateOldSession() {
-    const old = readJSON('ashSession', null);
-    if (!Array.isArray(old?.files)) return null;
-    const files = old.files
-      .filter(f => f && typeof f.content === 'string' && (f.dirty || /^Untitled/.test(f.name || '')))
-      .map(f => ({ name: f.name || 'Untitled', content: f.content, language: f.language, dirty: !!f.dirty }));
-    return { files };
+
+
+  // ---------- Files changed by another program ----------
+  // Checked when ashPad gets focus again (like Sublime / VS Code).
+  // Unchanged tab: reloads quietly. Tab with unsaved edits: asks first.
+  const diskStamp = p => (isTauri && p ? invoke('file_stamp', { path: p }).catch(() => undefined) : Promise.resolve(undefined));
+  let diskChecking = false, diskAgain = false;
+  async function checkDiskChanges() {
+    if (!isTauri || !ready) return;
+    if (diskChecking || dlgOpen) { diskAgain = true; return; }
+    diskChecking = true;
+    try {
+      for (const t of [...tabs]) {
+        if (!t.path || t.config || t.saving || t.stamp === undefined || !tabs.includes(t)) continue;
+        const now = await diskStamp(t.path);
+        if (now === undefined || now === t.stamp) continue;
+        if (now === null) { // deleted or moved
+          t.stamp = null;
+          toast(t.name + ' was deleted or moved on disk');
+          continue;
+        }
+        if (t.dirty) {
+          const pick = await ask({
+            title: t.name + ' changed on disk',
+            message: 'Another program changed this file. Reload it and lose your unsaved changes, or keep your version? Saving your version will overwrite theirs.',
+            buttons: [{ id: 'reload', label: 'Reload' }, { id: 'keep', label: 'Keep mine', primary: true }]
+          });
+          if (pick !== 'reload') { t.stamp = now; continue; }
+        }
+        await reloadFromDisk(t, now);
+      }
+    } finally {
+      diskChecking = false;
+      if (diskAgain) { diskAgain = false; setTimeout(checkDiskChanges, 0); }
+    }
+  }
+  async function reloadFromDisk(t, stamp) {
+    let text;
+    try { text = await invoke('read_text_file', { path: t.path }); }
+    catch (e) { t.stamp = stamp; fail('Could not reload ' + t.name, e); return; }
+    if (!tabs.includes(t)) return;
+    const isActive = t === active, view = isActive ? ed.saveViewState() : t.view;
+    t.syncing = true;
+    // An edit (not setValue) so Ctrl+Z can bring back the previous text.
+    t.model.pushEditOperations([], [{ range: t.model.getFullModelRange(), text }], () => null);
+    t.model.pushStackElement?.();
+    t.syncing = false;
+    t.savedVersion = t.model.getAlternativeVersionId();
+    t.dirty = false; t.stamp = stamp;
+    if (isActive && view) ed.restoreViewState(view); else t.view = view;
+    renderTabs(); updateTitle(); saveSession();
+    toast('Reloaded ' + t.name + ' (changed on disk)');
   }
 
   async function restoreSession() {
-    const s = readJSON(SESSION_KEY, null) || migrateOldSession();
-    try { OLD_KEYS.forEach(k => localStorage.removeItem(k)); } catch {}
+    const s = readJSON(SESSION_KEY, null);
     let toActivate = null;
     for (const f of s?.files || []) {
       try {
+        if (f.config && CONFIG[f.config]) {
+          const t = await openConfig(f.config, { content: f.dirty ? f.content : null, dirty: !!f.dirty, view: f.view, activate: false });
+          if (t && f.active) toActivate = t;
+          continue;
+        }
         let text = f.content;
         if (text == null && f.path && isTauri) text = await invoke('read_text_file', { path: f.path });
         if (text == null) continue;
         const t = addTab({ name: f.name, text, path: f.path || null, dirty: !!f.dirty, language: f.language, view: f.view }, false);
+        if (t.path) t.stamp = await diskStamp(t.path);
         if (f.active) toActivate = t;
       } catch (e) { console.warn('[ashPad] skipped', f?.name, e); }
     }
@@ -1523,7 +2322,13 @@
   }
 
   // ---------- About ----------
-  const APP_VERSION = '1.1.0'; // shown in the browser test; the desktop app reads its real version
+  const APP_VERSION = '3.0.0'; // shown in the browser test; the desktop app reads its real version
+  const GITHUB_URL = 'https://github.com/paracry';
+  // Opens in the default browser. (Never navigate the app window itself.)
+  function openGitHub() {
+    if (isTauri) invoke('open_url', { url: GITHUB_URL }).catch(e => fail('Could not open the browser', e));
+    else window.open(GITHUB_URL, '_blank', 'noopener');
+  }
   async function showAbout() {
     if (dlgOpen) return;
     let v = APP_VERSION;
@@ -1537,12 +2342,17 @@
       document.removeEventListener('keydown', onKey, true);
       try { (prevFocus?.isConnected ? prevFocus : ed)?.focus(); } catch {}
     };
-    const onClick = e => { if (e.target === back || e.target.id === 'aboutClose') done(); };
+    const onClick = e => {
+      if (e.target.closest('#aboutGit')) openGitHub();
+      else if (e.target === back || e.target.id === 'aboutClose') done();
+    };
     const onKey = e => {
       e.stopPropagation();
       e.preventDefault();
-      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') done();
-      else if (e.key === 'Tab') $('aboutClose').focus();
+      const onLink = document.activeElement?.id === 'aboutGit';
+      if (e.key === 'Escape') done();
+      else if (e.key === 'Enter' || e.key === ' ') { if (onLink) openGitHub(); else done(); }
+      else if (e.key === 'Tab') (onLink ? $('aboutClose') : $('aboutGit')).focus();
     };
     back.addEventListener('click', onClick);
     document.addEventListener('keydown', onKey, true);
@@ -1570,9 +2380,10 @@
     },
     explorer: () => setExplorer($('explorer').hidden),
     settings: () => pops.settings?.(true),
+    settingsjson: () => openConfig('settings'),
+    themejson: () => openConfig('theme'),
     about: showAbout,
     wrap: () => setPref('wrap', !prefs.wrap),
-    theme: toggleLightDark,
     zoomin: () => zoom(1),
     zoomout: () => zoom(-1),
     zoomreset: () => setPref('font', DEFAULTS.font)
@@ -1637,6 +2448,7 @@
     const popPairs = [['menu', $('menu')], ['settings', $('settings')]];
     const anyOpen = () => popPairs.some(([, p]) => !p.hidden);
     const closeAll = except => {
+      closeFontPick(false);
       popPairs.forEach(([k, p]) => { if (k !== except) p.hidden = true; });
       menuBtn.setAttribute('aria-expanded', String(anyOpen()));
     };
@@ -1657,8 +2469,6 @@
     document.addEventListener('pointerdown', e => { if (!e.target.closest('.pop-wrap')) closeAll(); }, true);
 
     $('newBtn').addEventListener('click', newFile);
-    $('themeBtn').addEventListener('click', toggleLightDark);
-    $('explorerBtn').addEventListener('click', COMMANDS.explorer);
     $('exOpen').addEventListener('click', openFolder);
     $('exRefresh').addEventListener('click', refreshFolder);
     $('tree').addEventListener('click', onTreeClick);
@@ -1674,7 +2484,13 @@
     tabHost.addEventListener('auxclick', e => { if (e.button === 1) { const el = e.target.closest('.tab'); if (el) closeTab(tabById(el)); } });
     tabHost.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     tabHost.addEventListener('wheel', e => { if (!e.ctrlKey && e.deltaY) { tabHost.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
-    document.querySelector('.tabbar').addEventListener('dblclick', e => { if (!e.target.closest('.tab,button')) newFile(); });
+    // Double-click empty tab space = new file. In the desktop app, double-clicking the
+    // title bar's drag area maximizes the window (Windows behaviour), so leave that alone.
+    document.querySelector('.tabbar').addEventListener('dblclick', e => {
+      if (e.target.closest('.tab,button')) return;
+      if (isTauri && e.target.hasAttribute('data-tauri-drag-region')) return;
+      newFile();
+    });
 
     $('fileInput').addEventListener('change', async e => {
       for (const f of e.target.files) openText(f.name, await f.text());
@@ -1685,6 +2501,7 @@
     let chordK = 0;
     window.addEventListener('keydown', e => {
       if (dlgOpen || ctxOpen) return;
+      if (fontPickOpen && e.target.closest?.('#fontPick')) return; // the font search box handles its own keys
       const ctrl = e.ctrlKey || e.metaKey, k = (e.key || '').toLowerCase(), c = e.code;
       let cmd = null, act = null;
       if (e.key === 'Escape' && anyOpen()) { closeAll(); ed?.focus(); e.preventDefault(); return; }
@@ -1749,7 +2566,8 @@
     window.addEventListener('beforeunload', saveSession);
     window.addEventListener('pagehide', saveSession);
     window.addEventListener('blur', saveSession);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) saveSession(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) saveSession(); else checkDiskChanges(); });
+    window.addEventListener('focus', () => checkDiskChanges());
   }
 
   async function wireTauri() {
@@ -1758,7 +2576,6 @@
     const win = T.window?.getCurrentWindow?.();
     if (win) {
       $('winCtl').hidden = false;
-      layoutTitle();
       const maxBtn = $('winMax');
       const ICON_MAX = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>';
       const ICON_RESTORE = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="5.5" width="7" height="7" rx="1"/><path d="M5.5 5.5V4.5a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-1"/></svg>';
@@ -1783,6 +2600,7 @@
         syncMax();
       });
       $('winClose').addEventListener('click', () => { saveSession(); win.close().catch(() => {}); });
+      win.onFocusChanged?.(({ payload }) => { if (payload) checkDiskChanges(); });
 
       // F11 = full screen on/off (hides the taskbar).
       window.addEventListener('keydown', async e => {
@@ -1811,14 +2629,15 @@
   // ---------- Boot ----------
   async function init() {
     buildLangMap();
-    defineThemes();
+    await loadConfig();
+    registerConfigSchemas();
     try { monaco.editor.addKeybindingRule?.({ keybinding: monaco.KeyCode.F1, command: null }); } catch {}
 
     $('editor').replaceChildren();
     ed = monaco.editor.create($('editor'), Object.assign({
       model: null,
       automaticLayout: true,
-      theme: monacoThemeName(),
+      theme: currentMonacoTheme(),
       lineNumbersMinChars: 3,
       glyphMargin: false,
       showFoldingControls: 'mouseover',
@@ -1855,7 +2674,6 @@
     wireSash();
     wireTabDrag();
     $('exCollapse').addEventListener('click', collapseAll);
-    try { new ResizeObserver(layoutTitle).observe($('titlebar')); } catch { window.addEventListener('resize', layoutTitle); }
     setExplorer(!!prefs.explorer);
     renderTree();
     applyPrefs();
@@ -1865,6 +2683,7 @@
     if (!tabs.length) newFile();
     ready = true;
     saveSession();
+    firstRunFileTypes();
   }
 
   applyThemeUI();

@@ -1,6 +1,6 @@
 [package]
 name = "ashpad"
-version = "1.1.0"
+version = "3.0.0"
 description = "ashPad lightweight editor"
 authors = ["Ashish Rai"]
 edition = "2021"
@@ -22,6 +22,10 @@ rfd = "0.14"
 encoding_rs = "0.8"
 trash = "5"
 fontdb = "0.22"
+
+# Windows 11 window look: rounded corners and no coloured border (one tiny call, no runtime cost).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Registry"] }
 
 # Smaller, faster release build.
 [profile.release]
