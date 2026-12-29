@@ -2,9 +2,9 @@
 :root {
   --ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   /* ashPad Dark fallback until the theme is applied */
-  --editor: #161714; --bar: #1e1f1b; --status: #1e1f1b;
-  --fg: #f8f8f2; --muted: #8f908a; --line: #2e2f29; --hover: #34352e;
-  --accent: #a6e22e; --menu: #24251f; --dirty: #a6e22e; --side: #1e1f1b;
+  --editor: #201e24; --bar: #17151b; --status: #17151b;
+  --fg: #dad6e1; --muted: #9994a4; --line: #2f2c35; --hover: #34303b;
+  --accent: #a684f5; --menu: #242129; --dirty: #a684f5; --side: #17151b;
   color-scheme: dark;
   /* Layout */
   --tb: 32px;        /* title bar height */
@@ -12,8 +12,8 @@
   --gap: 6px;        /* frame around the cards */
   --r: 10px;         /* editor corner radius */
   /* Frame: title bar, tabs, Explorer and status bar share one colour, a little lighter than the editor */
-  --frame: #1e1f1b;
-  --frame-hover: #2a2b26;
+  --frame: #17151b;
+  --frame-hover: #28242d;
   /* Motion */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --fast: .12s; --mid: .22s;
@@ -51,8 +51,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 /* Menu and New tab look like tabs: hover is rounded on top, square at the bottom. */
 #menuBtn, .tabbar > #newBtn { width: 36px; height: 28px; border-radius: 8px 8px 0 0; }
 /* Title-bar buttons: same rounded box as the Explorer buttons, centred vertically. */
-#menuBtn, .tabbar > #newBtn { width: 28px; height: 24px; border-radius: 6px; }
-.menu-dock { padding-top: calc((var(--tb) - 24px) / 2); padding-left: 6px; }
+/* Every title-bar control (menu, folder name, Explorer buttons, tab names, +) is centred on the same
+   line as the Minimize / Maximize / Close icons: half the title bar height. */
+#menuBtn, .tabbar > #newBtn { width: 28px; height: 22px; border-radius: 6px; }
+.menu-dock { padding-top: calc((var(--tb) - 22px) / 2); padding-left: 6px; }
 #menuBtn:active, .tabbar > #newBtn:active { transform: none; }
 .pop#menu, .pop.settings { top: calc(100% + 4px); }
 /* Hover colour that reads on the frame. */
@@ -73,7 +75,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 body.ex-open .tabbar { padding-left: 0; }   /* tabs flush with the editor's left edge */
 .tabbar button, .tabbar .tab { -webkit-app-region: no-drag; }
 .tabbar .spacer { align-self: stretch; }
-.tabbar > .icon-btn { align-self: center; }
+.tabbar > .icon-btn { align-self: center; margin: 0; }
 /* + sits 2px after the last tab; it overlaps the 8px kept for the active tab's curve. */
 .tabbar > #newBtn { margin-left: -4px; }
 /* When the tabs scroll, + sits 4px after the tab list instead of overlapping its edge. */
@@ -102,7 +104,7 @@ body.ex-open .tabs { padding-left: 0; }
 .tab {
   position: relative;
   display: flex; align-items: center; gap: 6px; flex: none;
-  max-width: 220px; height: 28px; padding: 3px 5px 0 10px;
+  max-width: 220px; height: 28px; padding: 0 5px 4px 10px; /* 4px at the bottom = 4px gap above: content centred on the bar */
   border-radius: 8px 8px 0 0;
   color: var(--muted); font-size: 12px; cursor: default;
   transition: background-color var(--fast), color var(--fast);
@@ -167,7 +169,7 @@ body.ex-open .tab:first-child.active::before { display: none; }
   transition: background-color var(--fast), color var(--fast), transform var(--fast);
 }
 .icon-btn:active { transform: scale(.94); }
-.icon-btn.small { width: 24px; height: 24px; border-radius: 6px; }
+.icon-btn.small { width: 24px; height: 22px; border-radius: 6px; }
 .icon-btn:hover, .icon-btn[aria-expanded="true"], .icon-btn[aria-pressed="true"] { background: var(--hover); color: var(--fg); }
 .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 
@@ -362,6 +364,8 @@ body.ex-open .tab:first-child.active::before { display: none; }
 }
 /* Active first tab sits on the editor's corner: make that one corner square. */
 body.ex-open .pane:has(.tab:first-child.active) .editor { border-top-left-radius: 0; }
+/* Monaco's box: inset on the left so the line numbers have space on both sides, like Sublime. */
+.ed-host { position: absolute; inset: 0 0 0 var(--gutter-pad, 10px); }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 13px/1.4 var(--ui); }
 /* File / folder icons */
 .ico { display: grid; place-items: center; flex: none; width: 16px; height: 16px; }
@@ -386,13 +390,12 @@ body.resizing .explorer { transition: none; }
 .explorer > .ex-head, .explorer > .tree { min-width: 160px; }
 .ex-head {
   display: flex; align-items: center; gap: 2px; flex: none;
-  height: var(--tb); padding: 0 4px 0 calc(38px + 6px); /* left: room for the docked menu */
+  height: var(--tb); padding: 0 4px 0 calc(38px + 6px); /* centred like the window buttons; left: room for the docked menu */
   -webkit-app-region: drag;
 }
 .ex-head button { -webkit-app-region: no-drag; }
 .ex-title {
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  padding-top: 7px; /* same line as the tab names; the buttons stay centred */
+  flex: 1; line-height: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
 }
 .tree { flex: 1; overflow: auto; padding: 2px 6px 8px; }

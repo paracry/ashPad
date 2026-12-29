@@ -176,6 +176,12 @@
   const ctl = $('winCtl');
   if (ctl) ctl.hidden = false;
 
+  // Clicking a window or title-bar button must not leave it focused: otherwise its focus ring
+  // shows again when the window comes back (Alt+Tab). Keyboard focus still works as normal.
+  for (const el of [ctl, $('menuBtn'), $('newBtn')]) {
+    el?.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+  }
+
   // Double-click on the empty title-bar area belongs to the window (maximize),
   // not to "new file".
   document.addEventListener('dblclick', e => {

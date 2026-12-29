@@ -398,6 +398,91 @@ fn style_window(window: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 fn style_window(_window: &tauri::WebviewWindow) {}
 
+// ---------- Windows accent colour ("Windows accent" theme) ----------
+// HKCU\Software\Microsoft\Windows\DWM\AccentColor, stored as 0xAABBGGRR.
+#[cfg(windows)]
+fn windows_accent() -> Option<u32> {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    let w = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let (key, name) = (w(r"Software\Microsoft\Windows\DWM"), w("AccentColor"));
+    let mut data: u32 = 0;
+    let mut size: u32 = 4;
+    let r = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_DWORD, std::ptr::null_mut(),
+            &mut data as *mut u32 as *mut _, &mut size)
+    };
+    if r == 0 { Some(data) } else { None }
+}
+
+#[cfg(not(windows))]
+fn windows_accent() -> Option<u32> { None }
+
+// "#rrggbb", or None if Windows has no accent colour stored.
+#[tauri::command]
+fn get_accent_color() -> Option<String> {
+    windows_accent().map(|v| format!("#{:02x}{:02x}{:02x}", v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff))
+}
+
+// ---------- Window edge experiments (hidden settings.json key "devWindowBorder") ----------
+// Windows draws a thin line (the accent colour, while focused) along the top of this frameless
+// window. Each mode tries a different fix; the choice is re-applied whenever the window gets focus.
+//   auto          rounded corners, no coloured border (the normal setting)
+//   windows       Windows' own border colour
+//   frameColor    border in the theme's frame colour
+//   accent        border in the Windows accent colour (all four sides)
+//   captionColor  caption colour = frame colour
+//   bottomMargin  DWM frame margin moved from the top to the bottom edge
+//   zeroMargin    no DWM frame margin (may remove the shadow)
+//   noShadow      no window shadow (may also remove the rounded corners)
+struct BorderState(Mutex<(String, u32)>); // mode, frame colour as COLORREF (0x00BBGGRR)
+
+#[cfg(windows)]
+fn apply_border(window: &tauri::WebviewWindow, mode: &str, frame: u32, set_shadow: bool) {
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR,
+    };
+    use windows_sys::Win32::UI::Controls::MARGINS;
+    const COLOR_DEFAULT: u32 = 0xFFFF_FFFF; // DWMWA_COLOR_DEFAULT
+    const COLOR_NONE: u32 = 0xFFFF_FFFE; // DWMWA_COLOR_NONE
+    if set_shadow {
+        let _ = window.set_shadow(mode != "noShadow"); // also restores Tauri's own frame margins
+    }
+    let Ok(h) = window.hwnd() else { return };
+    let hwnd = h.0 as _;
+    let border: u32 = match mode {
+        "windows" => COLOR_DEFAULT,
+        "frameColor" => frame,
+        "accent" => windows_accent().map(|v| v & 0x00FF_FFFF).unwrap_or(COLOR_DEFAULT),
+        _ => COLOR_NONE,
+    };
+    let caption: u32 = if mode == "captionColor" { frame } else { COLOR_DEFAULT };
+    let margins = match mode {
+        "bottomMargin" => Some(MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 0, cyBottomHeight: 1 }),
+        "zeroMargin" => Some(MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 0, cyBottomHeight: 0 }),
+        _ => None,
+    };
+    unsafe {
+        DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR as _, &border as *const u32 as *const _, 4);
+        DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR as _, &caption as *const u32 as *const _, 4);
+        if let Some(m) = margins {
+            DwmExtendFrameIntoClientArea(hwnd, &m);
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn apply_border(_window: &tauri::WebviewWindow, _mode: &str, _frame: u32, _set_shadow: bool) {}
+
+#[tauri::command]
+fn set_window_border(window: tauri::WebviewWindow, state: tauri::State<BorderState>, mode: String, frame: String) -> Result<(), String> {
+    let c = frame.trim().trim_start_matches('#');
+    let n = if c.len() == 6 { u32::from_str_radix(c, 16).unwrap_or(0x17151b) } else { 0x17151b };
+    let colorref = ((n & 0xff) << 16) | (n & 0xff00) | ((n >> 16) & 0xff); // RRGGBB -> 0x00BBGGRR
+    if let Ok(mut s) = state.0.lock() { *s = (mode.clone(), colorref); }
+    apply_border(&window, &mode, colorref, true);
+    Ok(())
+}
+
 // Window placement rules:
 // - First launch: 80% of the screen, centred.
 // - Later launches: the saved size/position, but never bigger than the screen
@@ -479,11 +564,29 @@ pub fn run() {
                 .build(),
         )
         .manage(LaunchState { paths: Mutex::new(startup_paths) })
+        .manage(BorderState(Mutex::new(("auto".into(), 0x001b1f1e))))
         .setup(|app| {
             let first_launch = !has_saved_window_state(app);
             if let Some(window) = app.get_webview_window("main") {
                 style_window(&window);
                 place_main_window(&window, first_launch);
+                // Windows can redraw the frame when the window is activated: re-apply the edge setting.
+                let handle = app.handle().clone();
+                let w = window.clone();
+                window.on_window_event(move |event| {
+                    if let tauri::WindowEvent::Focused(true) = event {
+                        let current = match handle.try_state::<BorderState>() {
+                            Some(state) => {
+                                let value = state.0.lock().ok().map(|guard| (*guard).clone());
+                                value
+                            }
+                            None => None,
+                        };
+                        if let Some((mode, frame)) = current {
+                            apply_border(&w, &mode, frame, false);
+                        }
+                    }
+                });
                 let _ = window.show();
                 let _ = window.set_focus();
             }
@@ -509,7 +612,9 @@ pub fn run() {
             file_stamp,
             get_open_with,
             set_open_with,
-            open_default_apps
+            open_default_apps,
+            get_accent_color,
+            set_window_border
         ])
         .run(tauri::generate_context!())
         .expect("error while running ashPad");

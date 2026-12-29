@@ -26,11 +26,12 @@
     fontFamily: '', lineHeight: 1.5, ligatures: true, insertSpaces: true, rulers: [],
     lineHighlight: 'line', cursorStyle: 'line', cursorBlinking: 'smooth', smoothCaret: true,
     smoothScrolling: true, scrollBeyondLastLine: false, animations: true, editorExtra: {},
-    explorer: false, explorerWidth: 240
+    explorer: false, explorerWidth: 240,
+    devBorder: 'auto'   // hidden settings.json key "devWindowBorder" (window edge experiments)
   };
   const prefs = Object.assign({}, DEFAULTS, readJSON(PREFS_KEY, {}));
   if (prefs.theme === 'monokai-light') prefs.theme = 'light';    // renamed built-in themes
-  if (!['dark', 'light', 'custom'].includes(prefs.theme)) prefs.theme = 'dark';
+  if (!['dark', 'light', 'accent', 'accentLight', 'custom'].includes(prefs.theme)) prefs.theme = 'dark';
   delete prefs.lastDark; delete prefs.lastLight;
   const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
 
@@ -56,25 +57,25 @@
   // ---------- Themes ----------
   // Same shape as theme.json: ui (app colours), editor (editor colours), syntax (code colours).
   // Anything a theme leaves out is worked out from the colours it does set.
-  // Built-in themes: ashPad Dark on a near-black editor (slightly lighter frame), and ashPad Light.
+  // Built-in themes: ashPad Dark (VS Code-style layout in soft purple: frame a little darker than the editor) and ashPad Light (warm off-white editor, darker frame).
   const BUILTIN = {
     'dark': { name: 'ashPad Dark', dark: true,
-      ui: { frame: '#1e1f1b', frameHover: '#2a2b26', editor: '#161714', text: '#f8f8f2', mutedText: '#8f908a',
-        accent: '#a6e22e', border: '#2e2f29', menu: '#24251f', hover: '#34352e' },
-      editor: { foreground: '#f8f8f2', selection: '#3d3e34', inactiveSelection: '#3d3e3499', lineHighlight: '#1e1f1b',
-        lineNumber: '#57584f', activeLineNumber: '#c9c9c2', cursor: '#f8f8f0', indentGuide: '#2a2b25', activeIndentGuide: '#4b4c43',
-        whitespace: '#3b3c35', ruler: '#2a2b25', findMatch: '#e6db7466', findMatchHighlight: '#e6db7433',
-        wordHighlight: '#f8f8f214', bracketMatch: '#a6e22e33', scrollbar: '#8f908a4d', widget: '#1e1f1b', widgetBorder: '#2e2f29' },
+      ui: { frame: '#17151b', frameHover: '#28242d', editor: '#201e24', text: '#dad6e1', mutedText: '#9994a4',
+        accent: '#a684f5', border: '#2f2c35', menu: '#242129', hover: '#34303b' },
+      editor: { foreground: '#dad6e1', selection: '#452f6a', inactiveSelection: '#452f6a99', lineHighlight: '#28252d',
+        lineNumber: '#6e6878', activeLineNumber: '#d0ccd7', cursor: '#dad6e1', indentGuide: '#322e38', activeIndentGuide: '#554f5f',
+        whitespace: '#46424d', ruler: '#322e38', findMatch: '#e6db7466', findMatchHighlight: '#e6db7433',
+        wordHighlight: '#dad6e114', bracketMatch: '#a684f533', scrollbar: '#9994a44d', widget: '#242129', widgetBorder: '#3c3743' },
       syntax: { text: '#f8f8f2', comment: '#75715e', keyword: '#f92672', operator: '#f92672', string: '#e6db74', regexp: '#e6db74',
         number: '#ae81ff', constant: '#ae81ff', type: { color: '#66d9ef', style: 'italic' }, function: '#a6e22e', variable: '#f8f8f2',
         tag: '#f92672', attribute: '#a6e22e', attributeValue: '#e6db74', key: '#66d9ef', delimiter: '#f8f8f2' } },
     'light': { name: 'ashPad Light', dark: false,
-      ui: { frame: '#efefea', frameHover: '#e3e3dc', editor: '#fafaf7', text: '#272822', mutedText: '#75756d',
-        accent: '#5c8a00', border: '#dcdcd3', menu: '#ffffff', hover: '#ebebe4' },
-      editor: { foreground: '#272822', selection: '#dfe6cc', inactiveSelection: '#dfe6cc99', lineHighlight: '#f1f1ec',
-        lineNumber: '#b0b0a6', activeLineNumber: '#4a4a44', cursor: '#272822', indentGuide: '#e6e6df', activeIndentGuide: '#c4c4ba',
-        whitespace: '#d0d0c6', ruler: '#e6e6df', findMatch: '#f4bf7566', findMatchHighlight: '#f4bf7533',
-        wordHighlight: '#27282214', bracketMatch: '#5c8a0026', scrollbar: '#75756d4d', widget: '#ffffff', widgetBorder: '#dcdcd3' },
+      ui: { frame: '#e9e6e2', frameHover: '#dcd8d0', editor: '#fbfaf9', text: '#272822', mutedText: '#777269',
+        accent: '#5c8a00', border: '#dedad3', menu: '#fefefe', hover: '#e7e4df' },
+      editor: { foreground: '#272822', selection: '#dfe6cc', inactiveSelection: '#dfe6cc99', lineHighlight: '#f5f4f2',
+        lineNumber: '#b2afa9', activeLineNumber: '#4a4a44', cursor: '#272822', indentGuide: '#edebe8', activeIndentGuide: '#cfc9bf',
+        whitespace: '#d8d3cb', ruler: '#edebe8', findMatch: '#f4bf7566', findMatchHighlight: '#f4bf7533',
+        wordHighlight: '#27282214', bracketMatch: '#5c8a0026', scrollbar: '#7772694d', widget: '#fefefe', widgetBorder: '#dedad3' },
       syntax: { text: '#272822', comment: '#9a9a8c', keyword: '#d6195f', operator: '#d6195f', string: '#a67c00', regexp: '#a67c00',
         number: '#7a4bd0', constant: '#7a4bd0', type: { color: '#0e87a3', style: 'italic' }, function: '#5c8a00', variable: '#272822',
         tag: '#d6195f', attribute: '#5c8a00', attributeValue: '#a67c00', key: '#0e87a3', delimiter: '#4a4a44' } }
@@ -238,6 +239,73 @@
   }
 
   const RESOLVED = Object.fromEntries(Object.entries(BUILTIN).map(([id, raw]) => [id, resolveTheme(raw)]));
+
+  // ---------- "Windows accent" theme: worked out from the Windows accent colour ----------
+  // The accent's hue tints the frame, editor and menus (tint capped so it stays calm);
+  // the accent itself, lightened to stay readable, marks the open tab. Code colours stay the same.
+  const ACCENT_KEY = 'ashpadAccent';
+  const ACCENT_FALLBACK = '#0078d4'; // Windows' default blue (browser test, or if Windows has none)
+  let accentHex = hex(readJSON(ACCENT_KEY, null)) || ACCENT_FALLBACK;
+  function toHsl(h) {
+    const [r, g, b] = rgb(h).map(v => v / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let hue = 0, s = 0;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      hue = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      hue *= 60; if (hue < 0) hue += 360;
+    }
+    return [hue, s * 100, l * 100];
+  }
+  function fromHsl(h, s, l) {
+    s /= 100; l = Math.max(0, Math.min(100, l)) / 100;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+    return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+  }
+  function accentTheme(c) {
+    const [h, sat, lig] = toHsl(c);
+    let ts = Math.min(16, sat * 0.3);           // tint strength
+    if (h > 35 && h < 75) ts *= 0.6;              // yellow/olive hues turn muddy when dark
+    const e = 8, g = 9;                           // editor lightness, frame separation
+    const at = l => fromHsl(h, ts, l);
+    const raw = { name: 'Windows accent', dark: true,
+      ui: { frame: at(e + g), frameHover: at(e + g + 7), editor: at(e), text: fromHsl(h, Math.min(ts, 30), 94),
+        mutedText: fromHsl(h, ts * 0.5, 64), accent: fromHsl(h, Math.min(Math.max(sat, 55), 90), Math.min(Math.max(lig, 64), 76)),
+        border: at(e + g + 6), menu: at(e + g + 4), hover: at(e + g + 12) },
+      editor: { lineHighlight: at(e + 3), lineNumber: fromHsl(h, ts * 0.5, 36), widget: at(e + g + 4) },
+      syntax: BUILTIN.dark.syntax };
+    return resolveTheme(raw);
+  }
+  // Light version: same idea, flipped. Off-white editor, darker tinted frame, accent darkened to stay readable.
+  function accentLightTheme(c) {
+    const [h, sat, lig] = toHsl(c);
+    let ts = Math.min(22, sat * 0.35);
+    if (h > 35 && h < 75) ts *= 0.7;
+    const e = 98, g = 8;
+    const at = l => fromHsl(h, ts, l);
+    const raw = { name: 'Windows accent light', dark: false,
+      ui: { frame: at(e - g), frameHover: at(e - g - 6), editor: at(e), text: fromHsl(h, Math.min(ts, 20), 13),
+        mutedText: fromHsl(h, ts * 0.5, 42), accent: fromHsl(h, Math.min(Math.max(sat, 55), 90), Math.min(Math.max(lig, 30), 38)),
+        border: at(e - g - 5), menu: at(99.5), hover: at(e - g - 1) },
+      editor: { lineHighlight: at(e - 2.5), lineNumber: fromHsl(h, ts * 0.5, 68), widget: at(99.5) },
+      syntax: BUILTIN.light.syntax };
+    return resolveTheme(raw);
+  }
+  const ACCENT_IDS = ['accent', 'accentLight'];
+  const setAccentThemes = c => { RESOLVED.accent = accentTheme(c); RESOLVED.accentLight = accentLightTheme(c); };
+  setAccentThemes(accentHex);
+  // Re-read the accent (start-up and whenever ashPad gets focus). Returns true if it changed.
+  async function refreshAccent() {
+    if (!isTauri) return false;
+    let c = null;
+    try { c = hex(await invoke('get_accent_color')); } catch {}
+    if (!c || c === accentHex) return false;
+    accentHex = c;
+    setAccentThemes(c);
+    try { localStorage.setItem(ACCENT_KEY, JSON.stringify(c)); } catch {}
+    return true;
+  }
   // theme.json, once loaded (cached so the app starts in the right colours).
   let customTheme = (() => { const c = readJSON(CUSTOM_KEY, null); return c?.ui?.editor && c?.syntax?.text ? c : null; })();
   const validTheme = id => !!RESOLVED[id] || (id === 'custom' && !!customTheme);
@@ -409,6 +477,22 @@
     for (const [k, v] of Object.entries(vars)) root.setProperty(k, v);
     document.body.classList.toggle('no-anim', !prefs.animations);
     try { localStorage.setItem(UI_KEY, JSON.stringify(vars)); } catch {}
+    syncWindowBorder();
+  }
+
+  // ---------- Window edge (desktop app) ----------
+  // Windows draws a thin line along the top of the frameless window. settings.json has a hidden
+  // "devWindowBorder" key to try different fixes; the frame colour is passed for the colour-based ones.
+  const DEV_BORDER_MODES = ['auto', 'windows', 'frameColor', 'accent', 'captionColor', 'bottomMargin', 'zeroMargin', 'noShadow'];
+  let lastBorder = '';
+  function syncWindowBorder() {
+    if (!isTauri) return;
+    const mode = DEV_BORDER_MODES.includes(prefs.devBorder) ? prefs.devBorder : 'auto';
+    const frame = String(themeOf(prefs.theme).ui.frame).slice(0, 7);
+    const key = mode + frame + (mode === 'accent' ? accentHex : '');
+    if (key === lastBorder) return;
+    lastBorder = key;
+    invoke('set_window_border', { mode, frame }).catch(e => console.warn('[ashPad] window border', e));
   }
 
   // ---------- Language detection (from Monaco's own registry) ----------
@@ -741,20 +825,19 @@
     document.querySelector('#settings .set-cat[data-cat="types"]').addEventListener('click', () => { if (ftHave == null) loadFileTypes(); });
     renderFileTypes();
   }
-  function showFileTypes() {
-    pops.settings?.(true);
-    document.querySelector('#settings .set-cat[data-cat="types"]')?.click();
-  }
-  // First start after installing: offer to choose more file types (asked once).
-  async function firstRunFileTypes() {
-    if (!isTauri || prefs.fileTypesAsked) return;
-    prefs.fileTypesAsked = true; savePrefs();
+  // First start: offer the "Windows accent" theme (asked once).
+  async function firstRunAccent() {
+    if (prefs.accentAsked) return;
+    prefs.accentAsked = true; savePrefs();
+    if (ACCENT_IDS.includes(prefs.theme)) return;
     const pick = await ask({
-      title: 'Welcome to ashPad',
-      message: 'ashPad is in the "Open with" menu for .txt, .js and .css files. Do you want to add more file types, or make ashPad the default for some of them? You can change this anytime in Settings → File types.',
-      buttons: [{ id: 'later', label: 'Not now' }, { id: 'choose', label: 'Choose file types', primary: true }]
+      title: 'Use your accent colour?',
+      message: 'ashPad can take its colours from your Windows accent colour, and follow it when you change it in Settings → Personalisation → Colours. You can switch anytime in Settings → Theme.',
+      buttons: [{ id: 'no', label: 'No thanks' }, { id: 'light', label: 'Accent light', gapBefore: true },
+        { id: 'dark', label: 'Accent dark', primary: true }]
     });
-    if (pick === 'choose') showFileTypes();
+    if (pick === 'dark') setPref('theme', 'accent');
+    else if (pick === 'light') setPref('theme', 'accentLight');
   }
 
   // ---------- Settings panel ----------
@@ -810,7 +893,7 @@
   // =====================================================================
   // key = name in settings.json, pref = name inside ashPad.
   const SPEC = [
-    { key: 'theme', pref: 'theme', type: ['theme'], desc: 'Colour theme: "dark", "light" (built in) or "custom" (your theme.json).' },
+    { key: 'theme', pref: 'theme', type: ['theme'], desc: 'Colour theme: "dark", "light" (built in), "accent" / "accentLight" (from your Windows accent colour) or "custom" (your theme.json).' },
     { key: 'blackBackground', pref: 'black', type: ['bool'], desc: 'Black editor background (dark themes only). The window frame keeps the theme colours.' },
     { key: 'blackBackgroundColor', pref: 'blackColor', type: ['color'], desc: 'Colour used by blackBackground. Empty = the theme\'s "ui.blackBackground" (#000000).' },
     { key: 'fontSize', pref: 'font', type: ['int', 8, 40], desc: 'Editor font size in px.' },
@@ -856,7 +939,7 @@
       case 'string': return typeof v === 'string' ? v.trim() : undefined;
       case 'color': return v === '' ? '' : (hex(v) || undefined);
       case 'theme': { if (v === 'monokai') v = 'dark'; else if (v === 'monokai-light') v = 'light'; // old names
-        return BUILTIN[v] || v === 'custom' ? v : undefined; }
+        return BUILTIN[v] || ACCENT_IDS.includes(v) || v === 'custom' ? v : undefined; }
       case 'rulers': return Array.isArray(v) && v.every(n => Number.isInteger(n) && n > 0 && n < 1000) ? v : undefined;
       case 'object': {
         if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -924,7 +1007,12 @@
       const v = checkSetting(s.type, obj[s.key]);
       if (v === undefined) { bad.push(s.key); prefs[s.pref] = DEFAULTS[s.pref]; } else prefs[s.pref] = v;
     }
-    for (const k of Object.keys(obj)) if (!SPEC_KEYS.has(k)) bad.push(k);
+    // Hidden developer key (not listed in the docs or the default file).
+    if ('devWindowBorder' in obj) {
+      if (DEV_BORDER_MODES.includes(obj.devWindowBorder)) prefs.devBorder = obj.devWindowBorder;
+      else { bad.push('devWindowBorder'); prefs.devBorder = 'auto'; }
+    } else prefs.devBorder = 'auto';
+    for (const k of Object.keys(obj)) if (!SPEC_KEYS.has(k) && k !== 'devWindowBorder') bad.push(k);
     return bad;
   }
 
@@ -1110,14 +1198,16 @@
       if (s.key === 'fontFamily' && fontNames.length) p.examples = ['', ...fontNames]; // installed fonts as suggestions
       else if (t[0] === 'color') Object.assign(p, { type: 'string', format: 'color-hex', pattern: '^$|' + HEX_PATTERN });
       else if (t[0] === 'theme') {
-        p.enum = [...Object.keys(BUILTIN), 'custom'];
-        p.enumDescriptions = [...Object.values(BUILTIN).map(b => b.name), 'theme.json'];
+        p.enum = [...Object.keys(BUILTIN), ...ACCENT_IDS, 'custom'];
+        p.enumDescriptions = [...Object.values(BUILTIN).map(b => b.name), 'Windows accent colour (dark)', 'Windows accent colour (light)', 'theme.json'];
       }
       else if (t[0] === 'rulers') Object.assign(p, { type: 'array', items: { type: 'integer', minimum: 1, maximum: 999 } });
       else if (t[0] === 'object') p.type = 'object';
       properties[s.key] = p;
     }
-    return { type: 'object', properties, additionalProperties: false, allowComments: true, allowTrailingCommas: true };
+    // patternProperties: accepted but not offered by autocomplete (hidden developer key).
+    return { type: 'object', properties, patternProperties: { '^devWindowBorder$': { enum: DEV_BORDER_MODES } },
+      additionalProperties: false, allowComments: true, allowTrailingCommas: true };
   }
   function themeSchema() {
     const color = d => ({ type: 'string', format: 'color-hex', pattern: HEX_PATTERN, description: d });
@@ -2322,7 +2412,7 @@
   }
 
   // ---------- About ----------
-  const APP_VERSION = '3.0.0'; // shown in the browser test; the desktop app reads its real version
+  const APP_VERSION = '3.1.0'; // shown in the browser test; the desktop app reads its real version
   const GITHUB_URL = 'https://github.com/paracry';
   // Opens in the default browser. (Never navigate the app window itself.)
   function openGitHub() {
@@ -2567,7 +2657,10 @@
     window.addEventListener('pagehide', saveSession);
     window.addEventListener('blur', saveSession);
     document.addEventListener('visibilitychange', () => { if (document.hidden) saveSession(); else checkDiskChanges(); });
-    window.addEventListener('focus', () => checkDiskChanges());
+    window.addEventListener('focus', () => {
+      checkDiskChanges();
+      refreshAccent().then(changed => { if (changed && (ACCENT_IDS.includes(prefs.theme) || prefs.devBorder === 'accent')) applyPrefs(); });
+    });
   }
 
   async function wireTauri() {
@@ -2630,15 +2723,20 @@
   async function init() {
     buildLangMap();
     await loadConfig();
+    if (await refreshAccent() && ACCENT_IDS.includes(prefs.theme)) applyThemeUI();
     registerConfigSchemas();
     try { monaco.editor.addKeybindingRule?.({ keybinding: monaco.KeyCode.F1, command: null }); } catch {}
 
-    $('editor').replaceChildren();
-    ed = monaco.editor.create($('editor'), Object.assign({
+    // Monaco sits in an inner box inset from the left, so the line numbers get space on both sides (like Sublime).
+    const host = document.createElement('div');
+    host.className = 'ed-host';
+    $('editor').replaceChildren(host);
+    ed = monaco.editor.create(host, Object.assign({
       model: null,
       automaticLayout: true,
       theme: currentMonacoTheme(),
       lineNumbersMinChars: 3,
+      lineDecorationsWidth: 6, // gap after the fold arrows (default 10)
       glyphMargin: false,
       showFoldingControls: 'mouseover',
       renderLineHighlight: 'line',
@@ -2683,7 +2781,7 @@
     if (!tabs.length) newFile();
     ready = true;
     saveSession();
-    firstRunFileTypes();
+    firstRunAccent();
   }
 
   applyThemeUI();

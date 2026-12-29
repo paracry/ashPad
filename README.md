@@ -53,6 +53,7 @@ ashPad sits between them. It opens quickly, shows your file in a clean window an
 - **Two-way sync:** Changes made in the Settings panel are written to `settings.json`, keeping your comments.
 - **Font choice:** Choose any font installed on the PC from the Settings panel, or with autocomplete in `settings.json`.
 - **Built-in themes:** ashPad Dark on a near-black editor, plus ashPad Light. A pure black editor background is optional for the dark theme.
+- **Windows accent themes (dark and light):** Take their colours from your Windows accent colour and follow it when you change it in Personalisation. ashPad offers it the first time you start it.
 - **Searchable font picker:** Type to filter the fonts installed on the PC. Each font name is shown in its own font.
 
 See **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** for a full reference to every setting and colour. It also includes a prompt for having an AI assistant edit the files.
@@ -62,7 +63,7 @@ See **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** for a full reference to e
 - **Changes from other programs:** When you return to ashPad, files changed on disk by another program reload automatically. If you have unsaved edits, ashPad asks before replacing them.
 - **Single instance:** Opening another file sends it to the open window instead of starting a second copy.
 - **Window position:** ashPad remembers the window's size, position and maximised state, and moves it back on screen if a monitor has been disconnected.
-- **Your choice of file types:** The installer adds ashPad to Windows' **Open with** menu for `.txt`, `.js` and `.css`. On first launch, you can choose more from 100+ code and text types, and you can change them anytime in **Settings → File types**. To make ashPad the default for a type, ashPad opens its page in Windows **Settings → Default apps**, where you choose it yourself. ashPad never changes defaults on its own, never offers script or program types such as `.bat`, `.ps1` and `.exe`, and removes every entry when you uninstall it.
+- **Your choice of file types:** The installer adds ashPad to Windows' **Open with** menu for `.txt`, `.js` and `.css`. You can choose more from 100+ code and text types anytime in **Settings → File types**. To make ashPad the default for a type, ashPad opens its page in Windows **Settings → Default apps**, where you choose it yourself. ashPad never changes defaults on its own, never offers script or program types such as `.bat`, `.ps1` and `.exe`, and removes every entry when you uninstall it.
 - **Respects your system:** ashPad adds no right-click menu items and installs for the current user only, without administrator rights.
 
 ## Install
@@ -100,7 +101,7 @@ ashPad is intentionally small. The interface uses one HTML file, one script and 
 | Rust crates | `rfd`, `encoding_rs`, `fontdb`, `trash`, `windows-sys` | Native file dialogs, text encodings, installed fonts, Recycle Bin and Windows API calls |
 | Tauri plugins | `single-instance`, `window-state` | One window for all opened files; remembers size and position |
 | Installer | NSIS (per-user) | Installation for the current user and the default "Open with" entries |
-| Windows integration | DWM API through `windows-sys` | Rounded Windows 11 corners and no coloured window border |
+| Windows integration | DWM API and registry through `windows-sys` | Rounded Windows 11 corners, no coloured window border, and the Windows accent colour |
 
 **Implementation details:**
 - **Theme engine:** Each theme is a small set of colours. ashPad calculates any missing colours and builds the matching CSS and Monaco themes from them, so a theme can be complete with only three colours.
@@ -113,7 +114,7 @@ ashPad is intentionally small. The interface uses one HTML file, one script and 
 
 Installers are built by GitHub Actions on a Windows runner, so you do not need a local toolchain.
 
-- Push a tag such as `v3.0.0`, **or**
+- Push a tag such as `v3.1.0`, **or**
 - Use **Actions → Build ashPad → Run workflow**. This publishes to the tag `v<version>` from `src-tauri/tauri.conf.json`.
 
 The workflow builds the installer and publishes it as a GitHub release, with release notes generated from the commits. It is also kept under the run's **Artifacts**.

@@ -44,7 +44,7 @@ Changes made in the **Settings** panel, and zooming with `Ctrl` + `+` / `-`, are
 
 | Key | Type / allowed values | Default | What it does |
 |---|---|---|---|
-| `theme` | `"dark"` \| `"light"` \| `"custom"` | `"dark"` | Colour theme: "dark", "light" (built in) or "custom" (your theme.json). |
+| `theme` | `"dark"` \| `"light"` \| `"accent"` \| `"accentLight"` \| `"custom"` | `"dark"` | Colour theme: "dark", "light" (built in), "accent" / "accentLight" (from your Windows accent colour) or "custom" (your theme.json). |
 | `blackBackground` | boolean | `false` | Black editor background (dark themes only). The window frame keeps the theme colours. |
 | `blackBackgroundColor` | hex colour or `""` | `""` | Colour used by blackBackground. Empty = the theme's "ui.blackBackground" (#000000). |
 | `fontSize` | integer 8–40 | `14` | Editor font size in px. |
@@ -80,7 +80,7 @@ Changes made in the **Settings** panel, and zooming with `Ctrl` + `+` / `-`, are
 
 ### Notes on specific settings
 
-- **`theme`**: `"dark"` (dark) and `"light"` are built in. `"custom"` uses your `theme.json`. Saving `theme.json` switches to `"custom"` automatically.
+- **`theme`**: `"dark"` (dark) and `"light"` are built in. `"accent"` (dark) and `"accentLight"` (light) are worked out from your Windows accent colour; they update when you change the accent in **Settings → Personalisation → Colours**. `"custom"` uses your `theme.json`. Saving `theme.json` switches to `"custom"` automatically.
 - **`fontFamily`**: Use the font's name exactly as Windows shows it, such as `"JetBrains Mono"` or `"Consolas"`. The Settings panel lists every font installed on the PC. In `settings.json`, place the cursor inside the quotes and press `Ctrl+Space` to choose from the same list. If the font is not installed, ashPad falls back to Cascadia Code, then Consolas.
 - **`blackBackground`**: Turns only the editor area (and the open tab) black. The title bar, tabs and status bar keep the theme colours. It works only with dark themes. To use a different near-black colour, set `blackBackgroundColor`, for example `"#0a0a0a"`.
 - **`editorOptions`**: An advanced setting that accepts any [Monaco editor option](https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor.IEditorOptions.html). It is applied after all other settings, so it can override them. `model`, `value`, `language` and `theme` are ignored.
@@ -127,41 +127,41 @@ The first time you open `theme.json`, it contains every colour of the current th
 
 | Key | ashPad Dark value | What it colours |
 |---|---|---|
-| `frame` | `#1e1f1b` | Window frame: title bar, tabs, Explorer and status bar. |
-| `frameHover` | `#2a2b26` | Hover on frame items: tabs, title-bar buttons, Explorer rows. |
-| `editor` | `#161714` | Editor background (and the open tab). |
+| `frame` | `#17151b` | Window frame: title bar, tabs, Explorer and status bar. |
+| `frameHover` | `#28242d` | Hover on frame items: tabs, title-bar buttons, Explorer rows. |
+| `editor` | `#201e24` | Editor background (and the open tab). |
 | `blackBackground` | `#000000` | Editor background when "blackBackground" is on in settings.json. |
-| `text` | `#f8f8f2` | Main text. |
-| `mutedText` | `#8f908a` | Secondary text: other tabs, hints, status bar. |
-| `accent` | `#a6e22e` | Open tab name and icon, focus rings, links, checkboxes. |
+| `text` | `#dad6e1` | Main text. |
+| `mutedText` | `#9994a4` | Secondary text: other tabs, hints, status bar. |
+| `accent` | `#a684f5` | Open tab name and icon, focus rings, links, checkboxes. |
 | `unsavedLine` | same as `accent` | Line on top of tabs with unsaved changes. |
-| `border` | `#2e2f29` | Borders and separators. |
-| `menu` | `#24251f` | Menus, Settings, dialogs, tooltips and editor pop-ups. |
-| `hover` | `#34352e` | Hover and selection inside menus and lists. |
+| `border` | `#2f2c35` | Borders and separators. |
+| `menu` | `#242129` | Menus, Settings, dialogs, tooltips and editor pop-ups. |
+| `hover` | `#34303b` | Hover and selection inside menus and lists. |
 | `closeHover` | `#e81123` | Window close button hover. |
 
 ### `editor`
 
 | Key | ashPad Dark value | What it colours |
 |---|---|---|
-| `foreground` | `#f8f8f2` | Default text colour in the editor. |
-| `selection` | `#3d3e34` | Selected text background. |
-| `inactiveSelection` | `#3d3e3499` | Selection background when the editor is not focused. |
-| `lineHighlight` | `#1e1f1b` | Current line background. |
-| `lineNumber` | `#57584f` | Line numbers. |
-| `activeLineNumber` | `#c9c9c2` | Current line number. |
-| `cursor` | `#f8f8f0` | Cursor. |
-| `indentGuide` | `#2a2b25` | Indent guide lines. |
-| `activeIndentGuide` | `#4b4c43` | Indent guide of the current block. |
-| `whitespace` | `#3b3c35` | Visible spaces and tabs. |
-| `ruler` | `#2a2b25` | Ruler lines (settings.json "rulers"). |
+| `foreground` | `#dad6e1` | Default text colour in the editor. |
+| `selection` | `#452f6a` | Selected text background. |
+| `inactiveSelection` | `#452f6a99` | Selection background when the editor is not focused. |
+| `lineHighlight` | `#28252d` | Current line background. |
+| `lineNumber` | `#6e6878` | Line numbers. |
+| `activeLineNumber` | `#d0ccd7` | Current line number. |
+| `cursor` | `#dad6e1` | Cursor. |
+| `indentGuide` | `#322e38` | Indent guide lines. |
+| `activeIndentGuide` | `#554f5f` | Indent guide of the current block. |
+| `whitespace` | `#46424d` | Visible spaces and tabs. |
+| `ruler` | `#322e38` | Ruler lines (settings.json "rulers"). |
 | `findMatch` | `#e6db7466` | Current find match. |
 | `findMatchHighlight` | `#e6db7433` | Other find matches. |
-| `wordHighlight` | `#f8f8f214` | Other copies of the word under the cursor. |
-| `bracketMatch` | `#a6e22e33` | Matching bracket background. |
-| `scrollbar` | `#8f908a4d` | Scrollbar thumb. |
-| `widget` | `#1e1f1b` | Editor pop-ups: suggestions, hover, find box. |
-| `widgetBorder` | `#2e2f29` | Border of editor pop-ups. |
+| `wordHighlight` | `#dad6e114` | Other copies of the word under the cursor. |
+| `bracketMatch` | `#a684f533` | Matching bracket background. |
+| `scrollbar` | `#9994a44d` | Scrollbar thumb. |
+| `widget` | `#242129` | Editor pop-ups: suggestions, hover, find box. |
+| `widgetBorder` | `#3c3743` | Border of editor pop-ups. |
 
 ### `syntax`
 
@@ -235,7 +235,7 @@ The colour IDs are listed in the [VS Code theme colour reference](https://code.v
 {
   "name": "ashPad Dark Blue",
   "extends": "dark",
-  "ui": { "accent": "#66d9ef", "frame": "#141512" }
+  "ui": { "accent": "#66d9ef", "frame": "#111014" }
 }
 ```
 
@@ -247,7 +247,7 @@ The colour IDs are listed in the [VS Code theme colour reference](https://code.v
 
 ## Keeping more than one custom theme
 
-ashPad uses one `theme.json` at a time. It appears in **Settings → Theme** as a third option, next to the two built-in themes. Saving it again replaces the previous version.
+ashPad uses one `theme.json` at a time. It appears in **Settings → Theme** after the built-in themes. Saving it again replaces the previous version.
 
 To keep several themes, save copies of the file under other names, such as `my-blue.json` and `paper.json`. To switch, paste the contents of the copy you want into `theme.json` and save.
 
