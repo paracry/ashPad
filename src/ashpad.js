@@ -92,7 +92,7 @@
     text: 'Main text.',
     mutedText: 'Secondary text: other tabs, hints, status bar.',
     accent: 'Open tab name and icon, focus rings, links, checkboxes.',
-    unsavedLine: 'Line on top of tabs with unsaved changes.',
+    unsavedLine: 'Dot on tabs with unsaved changes.',
     border: 'Borders and separators.',
     menu: 'Menus, Settings, dialogs, tooltips and editor pop-ups.',
     hover: 'Hover and selection inside menus and lists.',
@@ -2405,7 +2405,7 @@
   }
 
   // ---------- About ----------
-  const APP_VERSION = '3.3.0'; // shown in the browser test; the desktop app reads its real version
+  const APP_VERSION = '3.3.1'; // shown in the browser test; the desktop app reads its real version
   const GITHUB_URL = 'https://github.com/paracry';
   // Opens in the default browser. (Never navigate the app window itself.)
   function openGitHub() {

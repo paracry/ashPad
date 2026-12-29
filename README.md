@@ -38,7 +38,7 @@ ashPad sits between them. It opens quickly, shows your file in a clean window an
 
 ### Interface
 - **Custom title bar:** Tabs sit in the title bar with the window buttons, and Windows 11 rounds the window corners.
-- **Tabs:** Drag to reorder tabs, reopen closed tabs, and use right-click actions such as Close Others and Close to the Right. A thin accent line marks unsaved files.
+- **Tabs:** Drag to reorder tabs, reopen closed tabs, and use right-click actions such as Close Others and Close to the Right. An accent-coloured dot marks unsaved files; hover it to close.
 - **Categorised menu:** File, Edit, View and Preferences menus slide open and show scroll arrows on small windows.
 - **Explorer sidebar:** A file tree that loads each folder only when it is expanded. You can create, rename and delete files, copy paths and show items in Windows Explorer. Deleted items go to the Recycle Bin.
 - **Drag and drop:** Drop files onto the window to open them.
@@ -114,7 +114,7 @@ ashPad is intentionally small. The interface uses one HTML file, one script and 
 
 Installers are built by GitHub Actions on a Windows runner, so you do not need a local toolchain.
 
-- Push a tag such as `v3.3.0`, **or**
+- Push a tag such as `v3.3.1`, **or**
 - Use **Actions → Build ashPad → Run workflow**. This publishes to the tag `v<version>` from `src-tauri/tauri.conf.json`.
 
 The workflow builds the installer and publishes it as a GitHub release, with release notes generated from the commits. It is also kept under the run's **Artifacts**.

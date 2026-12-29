@@ -151,11 +151,19 @@ body.ex-open .tab:first-child.active::before { display: none; }
           mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 1l6 6M7 1L1 7' stroke='%23000' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 8px 8px no-repeat;
 }
 .tab:hover .tab-close, .tab.active .tab-close { opacity: 1; }
-/* Unsaved: a flat 3px accent bar across the top; the tab's own rounded corners trim its ends. */
-.tab.dirty {
-  background-image: linear-gradient(var(--dirty, var(--accent)), var(--dirty, var(--accent)));
-  background-size: 100% 3px; background-position: 0 0; background-repeat: no-repeat;
+/* Unsaved: a dot in the accent colour where the × sits (like VS Code); hovering the tab shows the × again. */
+.tab.dirty .tab-close { opacity: 1; color: var(--dirty, var(--accent)); }
+.tab.dirty .tab-close::before {
+  width: 8px; height: 8px; border-radius: 50%; -webkit-mask: none; mask: none;
+  transition: transform var(--fast) var(--ease);
 }
+.tab.dirty:hover .tab-close { color: var(--muted); }
+.tab.dirty:hover .tab-close::before {
+  border-radius: 0;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 1l6 6M7 1L1 7' stroke='%23000' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 8px 8px no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 1l6 6M7 1L1 7' stroke='%23000' stroke-width='1.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 8px 8px no-repeat;
+}
+.tab.dirty .tab-close:hover { color: var(--fg); }
 /* Open tab: file icon in the accent colour too. */
 .tab.active .ico svg path { stroke: var(--accent); }
 .tab.active .ico svg path:first-child { fill: var(--accent); }

@@ -134,7 +134,7 @@ The first time you open `theme.json`, it contains every colour of the current th
 | `text` | `#dad6e1` | Main text. |
 | `mutedText` | `#9994a4` | Secondary text: other tabs, hints, status bar. |
 | `accent` | `#a684f5` | Open tab name and icon, focus rings, links, checkboxes. |
-| `unsavedLine` | same as `accent` | Line on top of tabs with unsaved changes. |
+| `unsavedLine` | same as `accent` | Dot on tabs with unsaved changes. |
 | `border` | `#2f2c35` | Borders and separators. |
 | `menu` | `#242129` | Menus, Settings, dialogs, tooltips and editor pop-ups. |
 | `hover` | `#34303b` | Hover and selection inside menus and lists. |
