@@ -114,7 +114,7 @@ ashPad is intentionally small. The interface uses one HTML file, one script and 
 
 Installers are built by GitHub Actions on a Windows runner, so you do not need a local toolchain.
 
-- Push a tag such as `v3.2.0`, **or**
+- Push a tag such as `v3.3.0`, **or**
 - Use **Actions → Build ashPad → Run workflow**. This publishes to the tag `v<version>` from `src-tauri/tauri.conf.json`.
 
 The workflow builds the installer and publishes it as a GitHub release, with release notes generated from the commits. It is also kept under the run's **Artifacts**.

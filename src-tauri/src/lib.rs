@@ -388,7 +388,7 @@ fn style_window(window: &tauri::WebviewWindow) {
     let Ok(h) = window.hwnd() else { return };
     let hwnd = h.0 as _;
     let corners: i32 = DWMWCP_ROUND as i32;
-    let no_border: u32 = 0xFFFF_FFFE; // DWMWA_COLOR_NONE
+    let no_border: u32 = 0xFFFF_FFFE; // DWMWA_COLOR_NONE; replaced by the frame colour as soon as the theme loads
     unsafe {
         DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE as u32, &corners as *const i32 as *const _, 4);
         DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR as u32, &no_border as *const u32 as *const _, 4);
@@ -425,12 +425,14 @@ fn get_accent_color() -> Option<String> {
 
 // ---------- Window edge experiments (hidden settings.json key "devWindowBorder") ----------
 // Windows draws a thin line (the accent colour, while focused) along the top of this frameless
-// window. Each mode tries a different fix; the choice is re-applied whenever the window gets focus.
-//   auto          rounded corners, no coloured border (the normal setting)
-//   windows       Windows' own border colour
+// window. The default ("auto") paints both the border and the caption colour in the theme's frame
+// colour, so the line blends into the title bar and the shadow and rounded corners stay. The other
+// modes are kept for testing; the choice is re-applied whenever the window gets focus.
+//   auto          border + caption in the frame colour (default; same as frameColor + captionColor)
+//   windows       Windows' own border colour (shows the accent line)
 //   frameColor    border in the theme's frame colour
 //   accent        border in the Windows accent colour (all four sides)
-//   captionColor  caption colour = frame colour
+//   captionColor  border in the frame colour, caption colour = frame colour
 //   bottomMargin  DWM frame margin moved from the top to the bottom edge
 //   zeroMargin    no DWM frame margin (may remove the shadow)
 //   noShadow      no window shadow (may also remove the rounded corners)
@@ -451,11 +453,14 @@ fn apply_border(window: &tauri::WebviewWindow, mode: &str, frame: u32, set_shado
     let hwnd = h.0 as _;
     let border: u32 = match mode {
         "windows" => COLOR_DEFAULT,
-        "frameColor" => frame,
         "accent" => windows_accent().map(|v| v & 0x00FF_FFFF).unwrap_or(COLOR_DEFAULT),
-        _ => COLOR_NONE,
+        "bottomMargin" | "zeroMargin" | "noShadow" => COLOR_NONE,
+        _ => frame, // auto, frameColor, captionColor
     };
-    let caption: u32 = if mode == "captionColor" { frame } else { COLOR_DEFAULT };
+    let caption: u32 = match mode {
+        "auto" | "frameColor" | "captionColor" => frame,
+        _ => COLOR_DEFAULT,
+    };
     let margins = match mode {
         "bottomMargin" => Some(MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 0, cyBottomHeight: 1 }),
         "zeroMargin" => Some(MARGINS { cxLeftWidth: 0, cxRightWidth: 0, cyTopHeight: 0, cyBottomHeight: 0 }),
