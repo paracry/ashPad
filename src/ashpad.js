@@ -17,7 +17,7 @@
   }
 
   const DEFAULTS = {
-    theme: 'dark',
+    theme: 'accent',
     font: 14, tabSize: 4,
     suggest: true, paramHints: true, hover: true, diagnostics: true, autoClose: true, formatPaste: false,
     mini: true, sticky: true, lineNumbers: true, wrap: false, folding: true,
@@ -25,13 +25,13 @@
     black: false, blackColor: '',
     fontFamily: '', lineHeight: 1.5, ligatures: true, insertSpaces: true, rulers: [],
     lineHighlight: 'line', cursorStyle: 'line', cursorBlinking: 'smooth', smoothCaret: true,
-    smoothScrolling: true, scrollBeyondLastLine: false, animations: true, editorExtra: {},
+    smoothScrolling: true, scrollBeyondLastLine: true, animations: true, editorExtra: {},
     explorer: false, explorerWidth: 240,
     devBorder: 'auto'   // hidden settings.json key "devWindowBorder" (window edge experiments)
   };
   const prefs = Object.assign({}, DEFAULTS, readJSON(PREFS_KEY, {}));
   if (prefs.theme === 'monokai-light') prefs.theme = 'light';    // renamed built-in themes
-  if (!['dark', 'light', 'accent', 'accentLight', 'custom'].includes(prefs.theme)) prefs.theme = 'dark';
+  if (!['dark', 'light', 'accent', 'accentLight', 'custom'].includes(prefs.theme)) prefs.theme = DEFAULTS.theme;
   delete prefs.lastDark; delete prefs.lastLight;
   const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} };
 
@@ -269,7 +269,7 @@
     if (h > 35 && h < 75) ts *= 0.6;              // yellow/olive hues turn muddy when dark
     const e = 8, g = 9;                           // editor lightness, frame separation
     const at = l => fromHsl(h, ts, l);
-    const raw = { name: 'Windows accent', dark: true,
+    const raw = { name: 'Windows accent (dark)', dark: true,
       ui: { frame: at(e + g), frameHover: at(e + g + 7), editor: at(e), text: fromHsl(h, Math.min(ts, 30), 94),
         mutedText: fromHsl(h, ts * 0.5, 64), accent: fromHsl(h, Math.min(Math.max(sat, 55), 90), Math.min(Math.max(lig, 64), 76)),
         border: at(e + g + 6), menu: at(e + g + 4), hover: at(e + g + 12) },
@@ -284,7 +284,7 @@
     if (h > 35 && h < 75) ts *= 0.7;
     const e = 98, g = 8;
     const at = l => fromHsl(h, ts, l);
-    const raw = { name: 'Windows accent light', dark: false,
+    const raw = { name: 'Windows accent (light)', dark: false,
       ui: { frame: at(e - g), frameHover: at(e - g - 6), editor: at(e), text: fromHsl(h, Math.min(ts, 20), 13),
         mutedText: fromHsl(h, ts * 0.5, 42), accent: fromHsl(h, Math.min(Math.max(sat, 55), 90), Math.min(Math.max(lig, 30), 38)),
         border: at(e - g - 5), menu: at(99.5), hover: at(e - g - 1) },
@@ -825,21 +825,6 @@
     document.querySelector('#settings .set-cat[data-cat="types"]').addEventListener('click', () => { if (ftHave == null) loadFileTypes(); });
     renderFileTypes();
   }
-  // First start: offer the "Windows accent" theme (asked once).
-  async function firstRunAccent() {
-    if (prefs.accentAsked) return;
-    prefs.accentAsked = true; savePrefs();
-    if (ACCENT_IDS.includes(prefs.theme)) return;
-    const pick = await ask({
-      title: 'Use your accent colour?',
-      message: 'ashPad can take its colours from your Windows accent colour, and follow it when you change it in Settings → Personalisation → Colours. You can switch anytime in Settings → Theme.',
-      buttons: [{ id: 'no', label: 'No thanks' }, { id: 'light', label: 'Accent light', gapBefore: true },
-        { id: 'dark', label: 'Accent dark', primary: true }]
-    });
-    if (pick === 'dark') setPref('theme', 'accent');
-    else if (pick === 'light') setPref('theme', 'accentLight');
-  }
-
   // ---------- Settings panel ----------
   function fillSettings() {
     const sel = $('setTheme');
@@ -868,13 +853,21 @@
   function fillThemeSelect() {
     const sel = $('setTheme');
     if (!sel) return;
-    const kids = Object.entries(RESOLVED).map(([id, th]) => new Option(th.name, id));
+    const kids = ['accent', 'accentLight', 'dark', 'light'].map(id => new Option(RESOLVED[id].name, id));
     if (customTheme) kids.push(new Option(customTheme.name + ' — theme.json', 'custom'));
     sel.replaceChildren(...kids);
-    sel.value = validTheme(prefs.theme) ? prefs.theme : 'dark';
+    sel.value = validTheme(prefs.theme) ? prefs.theme : DEFAULTS.theme;
   }
+  const THEME_NOTES = {
+    accent: 'Dark colours based on your Windows accent colour. They change when you change it in Windows Settings → Personalisation → Colours.',
+    accentLight: 'Light colours based on your Windows accent colour. They change when you change it in Windows Settings → Personalisation → Colours.',
+    dark: 'Built-in dark theme: soft purple, in the style of VS Code.',
+    light: 'Built-in light theme: warm off-white.',
+    custom: 'Your own colours from theme.json. Use Edit theme.json (bottom left) to change them; saving applies them straight away.'
+  };
   function syncSettingsUI() {
-    $('setTheme').value = validTheme(prefs.theme) ? prefs.theme : 'dark';
+    $('setTheme').value = validTheme(prefs.theme) ? prefs.theme : DEFAULTS.theme;
+    $('themeNote').textContent = THEME_NOTES[validTheme(prefs.theme) ? prefs.theme : DEFAULTS.theme] || '';
     $('setFont').value = prefs.font;
     const tabSel = $('setTab'), ts = String(prefs.tabSize);
     if (![...tabSel.options].some(o => o.value === ts)) tabSel.append(new Option(ts, ts)); // e.g. 3 from settings.json
@@ -893,7 +886,7 @@
   // =====================================================================
   // key = name in settings.json, pref = name inside ashPad.
   const SPEC = [
-    { key: 'theme', pref: 'theme', type: ['theme'], desc: 'Colour theme: "dark", "light" (built in), "accent" / "accentLight" (from your Windows accent colour) or "custom" (your theme.json).' },
+    { key: 'theme', pref: 'theme', type: ['theme'], desc: 'Colour theme: "accent" (default, dark colours from your Windows accent colour), "accentLight" (light colours from it), "dark", "light" (built in) or "custom" (your theme.json).' },
     { key: 'blackBackground', pref: 'black', type: ['bool'], desc: 'Black editor background (dark themes only). The window frame keeps the theme colours.' },
     { key: 'blackBackgroundColor', pref: 'blackColor', type: ['color'], desc: 'Colour used by blackBackground. Empty = the theme\'s "ui.blackBackground" (#000000).' },
     { key: 'fontSize', pref: 'font', type: ['int', 8, 40], desc: 'Editor font size in px.' },
@@ -916,7 +909,7 @@
     { key: 'cursorBlinking', pref: 'cursorBlinking', type: ['enum', 'blink', 'smooth', 'phase', 'expand', 'solid'], desc: 'Cursor blink style.' },
     { key: 'smoothCaret', pref: 'smoothCaret', type: ['bool'], desc: 'Animate the cursor as it moves.' },
     { key: 'smoothScrolling', pref: 'smoothScrolling', type: ['bool'], desc: 'Animate scrolling in the editor.' },
-    { key: 'scrollBeyondLastLine', pref: 'scrollBeyondLastLine', type: ['bool'], desc: 'Allow scrolling past the last line.' },
+    { key: 'scrollBeyondLastLine', pref: 'scrollBeyondLastLine', type: ['bool'], desc: 'Scroll past the end of the code, so the last line can sit at the top of the editor.' },
     { key: 'suggestions', pref: 'suggest', type: ['bool'], desc: 'Suggestions while typing.' },
     { key: 'parameterHints', pref: 'paramHints', type: ['bool'], desc: 'Show function parameter hints.' },
     { key: 'hoverInfo', pref: 'hover', type: ['bool'], desc: 'Show info when hovering code.' },
@@ -2412,7 +2405,7 @@
   }
 
   // ---------- About ----------
-  const APP_VERSION = '3.1.0'; // shown in the browser test; the desktop app reads its real version
+  const APP_VERSION = '3.2.0'; // shown in the browser test; the desktop app reads its real version
   const GITHUB_URL = 'https://github.com/paracry';
   // Opens in the default browser. (Never navigate the app window itself.)
   function openGitHub() {
@@ -2736,11 +2729,11 @@
       automaticLayout: true,
       theme: currentMonacoTheme(),
       lineNumbersMinChars: 3,
-      lineDecorationsWidth: 6, // gap after the fold arrows (default 10)
+      lineDecorationsWidth: 4, // gap after the fold arrows (default 10); with the smaller numbers both sides are about equal
       glyphMargin: false,
       showFoldingControls: 'mouseover',
       renderLineHighlight: 'line',
-      scrollBeyondLastLine: false,
+      scrollBeyondLastLine: !!prefs.scrollBeyondLastLine,
       // Smoothest feel, always on.
       smoothScrolling: true,
       cursorBlinking: 'smooth',
@@ -2781,7 +2774,6 @@
     if (!tabs.length) newFile();
     ready = true;
     saveSession();
-    firstRunAccent();
   }
 
   applyThemeUI();

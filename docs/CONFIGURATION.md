@@ -44,7 +44,7 @@ Changes made in the **Settings** panel, and zooming with `Ctrl` + `+` / `-`, are
 
 | Key | Type / allowed values | Default | What it does |
 |---|---|---|---|
-| `theme` | `"dark"` \| `"light"` \| `"accent"` \| `"accentLight"` \| `"custom"` | `"dark"` | Colour theme: "dark", "light" (built in), "accent" / "accentLight" (from your Windows accent colour) or "custom" (your theme.json). |
+| `theme` | `"accent"` \| `"accentLight"` \| `"dark"` \| `"light"` \| `"custom"` | `"accent"` | Colour theme: "accent" (default, dark colours from your Windows accent colour), "accentLight" (light colours from it), "dark", "light" (built in) or "custom" (your theme.json). |
 | `blackBackground` | boolean | `false` | Black editor background (dark themes only). The window frame keeps the theme colours. |
 | `blackBackgroundColor` | hex colour or `""` | `""` | Colour used by blackBackground. Empty = the theme's "ui.blackBackground" (#000000). |
 | `fontSize` | integer 8–40 | `14` | Editor font size in px. |
@@ -67,7 +67,7 @@ Changes made in the **Settings** panel, and zooming with `Ctrl` + `+` / `-`, are
 | `cursorBlinking` | `"blink"` \| `"smooth"` \| `"phase"` \| `"expand"` \| `"solid"` | `"smooth"` | Cursor blink style. |
 | `smoothCaret` | boolean | `true` | Animate the cursor as it moves. |
 | `smoothScrolling` | boolean | `true` | Animate scrolling in the editor. |
-| `scrollBeyondLastLine` | boolean | `false` | Allow scrolling past the last line. |
+| `scrollBeyondLastLine` | boolean | `true` | Scroll past the end of the code, so the last line can sit at the top of the editor. Also in Settings → View. |
 | `suggestions` | boolean | `true` | Suggestions while typing. |
 | `parameterHints` | boolean | `true` | Show function parameter hints. |
 | `hoverInfo` | boolean | `true` | Show info when hovering code. |
@@ -80,7 +80,7 @@ Changes made in the **Settings** panel, and zooming with `Ctrl` + `+` / `-`, are
 
 ### Notes on specific settings
 
-- **`theme`**: `"dark"` (dark) and `"light"` are built in. `"accent"` (dark) and `"accentLight"` (light) are worked out from your Windows accent colour; they update when you change the accent in **Settings → Personalisation → Colours**. `"custom"` uses your `theme.json`. Saving `theme.json` switches to `"custom"` automatically.
+- **`theme`**: `"accent"` (the default, dark) and `"accentLight"` are worked out from your Windows accent colour; they update when you change the accent in **Settings → Personalisation → Colours**. `"dark"` and `"light"` are fixed built-in themes. `"custom"` uses your `theme.json`, and saving `theme.json` switches to `"custom"` automatically.
 - **`fontFamily`**: Use the font's name exactly as Windows shows it, such as `"JetBrains Mono"` or `"Consolas"`. The Settings panel lists every font installed on the PC. In `settings.json`, place the cursor inside the quotes and press `Ctrl+Space` to choose from the same list. If the font is not installed, ashPad falls back to Cascadia Code, then Consolas.
 - **`blackBackground`**: Turns only the editor area (and the open tab) black. The title bar, tabs and status bar keep the theme colours. It works only with dark themes. To use a different near-black colour, set `blackBackgroundColor`, for example `"#0a0a0a"`.
 - **`editorOptions`**: An advanced setting that accepts any [Monaco editor option](https://microsoft.github.io/monaco-editor/typedoc/interfaces/editor.IEditorOptions.html). It is applied after all other settings, so it can override them. `model`, `value`, `language` and `theme` are ignored.

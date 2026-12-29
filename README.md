@@ -53,7 +53,7 @@ ashPad sits between them. It opens quickly, shows your file in a clean window an
 - **Two-way sync:** Changes made in the Settings panel are written to `settings.json`, keeping your comments.
 - **Font choice:** Choose any font installed on the PC from the Settings panel, or with autocomplete in `settings.json`.
 - **Built-in themes:** ashPad Dark on a near-black editor, plus ashPad Light. A pure black editor background is optional for the dark theme.
-- **Windows accent themes (dark and light):** Take their colours from your Windows accent colour and follow it when you change it in Personalisation. ashPad offers it the first time you start it.
+- **Windows accent themes (dark and light):** Take their colours from your Windows accent colour and follow it when you change it in Personalisation. The dark one is the default; fixed Dark and Light themes are also included.
 - **Searchable font picker:** Type to filter the fonts installed on the PC. Each font name is shown in its own font.
 
 See **[docs/CONFIGURATION.md](docs/CONFIGURATION.md)** for a full reference to every setting and colour. It also includes a prompt for having an AI assistant edit the files.
@@ -114,7 +114,7 @@ ashPad is intentionally small. The interface uses one HTML file, one script and 
 
 Installers are built by GitHub Actions on a Windows runner, so you do not need a local toolchain.
 
-- Push a tag such as `v3.1.0`, **or**
+- Push a tag such as `v3.2.0`, **or**
 - Use **Actions → Build ashPad → Run workflow**. This publishes to the tag `v<version>` from `src-tauri/tauri.conf.json`.
 
 The workflow builds the installer and publishes it as a GitHub release, with release notes generated from the commits. It is also kept under the run's **Artifacts**.

@@ -365,7 +365,12 @@ body.ex-open .tab:first-child.active::before { display: none; }
 /* Active first tab sits on the editor's corner: make that one corner square. */
 body.ex-open .pane:has(.tab:first-child.active) .editor { border-top-left-radius: 0; }
 /* Monaco's box: inset on the left so the line numbers have space on both sides, like Sublime. */
-.ed-host { position: absolute; inset: 0 0 0 var(--gutter-pad, 10px); }
+.ed-host { position: absolute; inset: 0 0 0 var(--gutter-pad, 14px); }
+/* Line numbers and fold arrows a little smaller, so the gutter has about equal space on both sides. */
+.ed-host .monaco-editor .margin-view-overlays .line-numbers { font-size: var(--ln-size, .86em); }
+.ed-host .monaco-editor .margin-view-overlays .cldr.codicon { font-size: var(--fold-size, 110%); }
+#setTheme { max-width: 215px; }
+.theme-note { margin: -2px 0 6px; padding-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 13px/1.4 var(--ui); }
 /* File / folder icons */
 .ico { display: grid; place-items: center; flex: none; width: 16px; height: 16px; }
@@ -558,6 +563,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 }
 :where(:not(#editor *))::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--muted) 60%, transparent); }
 :where(:not(#editor *))::-webkit-scrollbar-thumb:active { background-color: color-mix(in srgb, var(--muted) 80%, transparent); }
+/* Explorer: its scrollbar thumb shows only while the pointer is over the Explorer. */
+.explorer:not(:hover) .tree::-webkit-scrollbar-thumb { background-color: transparent; }
 
 /* settings.json "animations": false turns app animations off (the editor has its own settings). */
 body.no-anim :where(:not(#editor *)), body.no-anim :where(:not(#editor *))::before, body.no-anim :where(:not(#editor *))::after { animation: none !important; transition: none !important; }

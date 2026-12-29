@@ -96,6 +96,7 @@
         <section class="set-page" data-page="general">
           <h3 class="set-title">General</h3>
           <label class="row"><span>Theme</span><select id="setTheme"></select></label>
+          <p id="themeNote" class="set-note theme-note" aria-live="polite"></p>
           <label class="row" id="blackRow"><span>Black editor background</span><input type="checkbox" data-pref="black"></label>
           <label class="row"><span>Font size</span><input id="setFont" type="number" min="8" max="40" step="1" autocomplete="off"></label>
           <div class="row"><span>Font</span><button id="setFontFamily" class="font-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="Fonts installed on this PC"><span class="fb-label">Default</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></div>
@@ -132,6 +133,7 @@
           <h3 class="set-title">View</h3>
           <label class="row"><span>Minimap</span><input type="checkbox" data-pref="mini"></label>
           <label class="row"><span>Sticky scroll</span><input type="checkbox" data-pref="sticky"></label>
+          <label class="row"><span>Scroll past the end</span><input type="checkbox" data-pref="scrollBeyondLastLine"></label>
           <label class="row"><span>Line numbers</span><input type="checkbox" data-pref="lineNumbers"></label>
           <label class="row"><span>Word wrap</span><input type="checkbox" data-pref="wrap"></label>
           <label class="row"><span>Code folding</span><input type="checkbox" data-pref="folding"></label>
