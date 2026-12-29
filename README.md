@@ -4,7 +4,7 @@
 
 # ashPad
 
-**A fast, minimal code editor for Windows: as simple as Notepad, using the same editor component as VS Code.**
+**A fast, minimal code editor for Windows that follows your Windows accent colour: as simple as Notepad, using the same editor component as VS Code.**
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
@@ -16,9 +16,7 @@ Built with [Monaco](https://microsoft.github.io/monaco-editor/) and [Tauri](http
 
 </div>
 
-<!-- Screenshot: save one as docs/screenshot.png and remove the comment markers below.
 <p align="center"><img src="docs/screenshot.png" alt="ashPad screenshot" width="900"></p>
--->
 
 ---
 
